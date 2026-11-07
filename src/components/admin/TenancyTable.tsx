@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Users, Phone, FileText, LogOut, ShieldCheck } from 'lucide-react';
+import { Users, Phone, FileText, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -14,6 +14,7 @@ interface TenancyTableProps {
   isLoading: boolean;
   onCheckout: (tenancy: Tenancy) => void;
   onViewDocuments?: (tenancy: Tenancy) => void;
+  onDeleteTenancy?: (tenancy: Tenancy) => void;
 }
 
 export const TenancyTable: React.FC<TenancyTableProps> = ({
@@ -21,6 +22,7 @@ export const TenancyTable: React.FC<TenancyTableProps> = ({
   isLoading,
   onCheckout,
   onViewDocuments,
+  onDeleteTenancy,
 }) => {
   return (
     <Card className="p-0 overflow-hidden">
@@ -140,7 +142,19 @@ export const TenancyTable: React.FC<TenancyTableProps> = ({
                         Checkout
                       </Button>
                     ) : (
-                      <span className="text-xs text-slate-400 italic">Selesai</span>
+                      <span className="inline-flex items-center gap-2">
+                        <span className="text-xs text-slate-400 italic">Selesai</span>
+                        {onDeleteTenancy && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteTenancy(t)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition cursor-pointer"
+                            title="Hapus Riwayat Sewa"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </span>
                     )}
                   </td>
                 </tr>

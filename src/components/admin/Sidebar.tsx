@@ -19,6 +19,9 @@ import {
   History,
   ChevronDown,
   Smartphone,
+  UserCheck,
+  CalendarClock,
+  Globe,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -80,6 +83,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           icon: Building2,
           children: [
             { href: '/dashboard/properties', label: 'Master Properti', icon: Building2 },
+            { href: '/dashboard/owners', label: 'Master Pemilik', icon: UserCheck },
             { href: '/dashboard/rooms', label: 'Manajemen Kamar', icon: DoorClosed },
             { href: '/dashboard/facilities', label: 'Master Fasilitas', icon: Sparkles },
           ],
@@ -118,8 +122,20 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           icon: Receipt,
           children: [
             { href: '/dashboard/invoices', label: 'Daftar Tagihan', icon: Receipt },
+            { href: '/dashboard/invoices/promises', label: 'Menu Janji Bayar', icon: CalendarClock },
             { href: '/dashboard/reports', label: 'Laporan Keuangan', icon: TrendingUp },
           ],
+        },
+      ],
+    },
+    {
+      title: 'Pengaturan Portal',
+      items: [
+        {
+          type: 'item',
+          href: '/dashboard/web-settings',
+          label: 'Portal Pengelola Web',
+          icon: Globe,
         },
       ],
     },

@@ -10,10 +10,11 @@ import { Select } from '@/components/ui/Select';
 import { Button } from '@/components/ui/Button';
 import { FacilityPicker } from '@/components/admin/FacilityPicker';
 import { RoomImageUploader } from '@/components/admin/RoomImageUploader';
-import { Room, Facility, Property } from '@/lib/types';
+import { Room, Facility, Property, Owner } from '@/lib/types';
 
 const roomSchema = z.object({
   property_id: z.string().optional().or(z.literal('')),
+  owner_id: z.string().optional().or(z.literal('')),
   room_number: z.string().min(1, 'Nomor kamar wajib diisi'),
   name: z.string().min(2, 'Nama kamar wajib diisi'),
   type: z.enum(['standar', 'deluxe', 'vip', 'paviliun']),
@@ -33,6 +34,7 @@ interface RoomFormModalProps {
   editingRoom: Room | null;
   facilities: Facility[];
   properties?: Property[];
+  owners?: Owner[];
   onSubmit: (values: RoomFormValues) => Promise<void>;
   errorMessage: string | null;
 }
@@ -43,6 +45,7 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
   editingRoom,
   facilities,
   properties = [],
+  owners = [],
   onSubmit,
   errorMessage,
 }) => {
@@ -60,12 +63,13 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
     resolver: zodResolver(roomSchema),
     defaultValues: {
       property_id: editingRoom?.property_id || '',
+      owner_id: editingRoom?.owner_id || '',
       room_number: editingRoom?.room_number || '',
       name: editingRoom?.name || '',
-      type: (editingRoom?.type as any) || 'standar',
+      type: editingRoom?.type || 'standar',
       base_price: Number(editingRoom?.base_price) || 1500000,
       description: editingRoom?.description || '',
-      status: (editingRoom?.status as any) || 'kosong',
+      status: editingRoom?.status || 'kosong',
       facility_ids: editingRoom?.facilities?.map((f) => f.id) || [],
     },
   });
@@ -76,12 +80,13 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
       setExistingImageUrl(editingRoom.primary_image || null);
       reset({
         property_id: editingRoom.property_id || '',
+        owner_id: editingRoom.owner_id || '',
         room_number: editingRoom.room_number,
         name: editingRoom.name,
-        type: editingRoom.type as any,
+        type: editingRoom.type,
         base_price: Number(editingRoom.base_price),
         description: editingRoom.description || '',
-        status: editingRoom.status as any,
+        status: editingRoom.status,
         facility_ids: editingRoom.facilities?.map((f) => f.id) || [],
       });
     } else {
@@ -89,6 +94,7 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
       setExistingImageUrl(null);
       reset({
         property_id: '',
+        owner_id: '',
         room_number: '',
         name: '',
         type: 'standar',
@@ -113,6 +119,8 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
   const handleFormSubmit = async (values: z.infer<typeof roomSchema>) => {
     await onSubmit({
       ...values,
+      property_id: values.property_id || undefined,
+      owner_id: values.owner_id || undefined,
       photoFile,
     });
   };
@@ -122,7 +130,7 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={editingRoom ? `Edit Kamar ${editingRoom.room_number}` : 'Tambah Kamar Baru'}
-      description="Lengkapi detail ruangan, tipe, harga sewa, dan fasilitas yang tersedia"
+      description="Lengkapi detail ruangan, pemilik kamar, tipe, harga sewa, dan fasilitas yang tersedia"
       maxWidth="xl"
     >
       <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
@@ -132,22 +140,33 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
           </div>
         )}
 
-        {properties.length > 0 && (
-          <div>
-            <Select
-              label="Properti / Gedung Kosan"
-              error={errors.property_id?.message}
-              {...register('property_id')}
-            >
-              <option value="">Pilih Gedung Properti (Opsional)</option>
-              {properties.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} {p.city ? `— ${p.city}` : ''}
-                </option>
-              ))}
-            </Select>
-          </div>
-        )}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Select
+            label="Properti / Gedung Kosan"
+            error={errors.property_id?.message}
+            {...register('property_id')}
+          >
+            <option value="">Pilih Gedung Properti (Opsional)</option>
+            {properties.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} {p.city ? `— ${p.city}` : ''}
+              </option>
+            ))}
+          </Select>
+
+          <Select
+            label="Pemilik Kamar"
+            error={errors.owner_id?.message}
+            {...register('owner_id')}
+          >
+            <option value="">Pilih Pemilik Kamar (Opsional)</option>
+            {owners.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name} {o.phone ? `(${o.phone})` : ''}
+              </option>
+            ))}
+          </Select>
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input
@@ -183,12 +202,23 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
         </div>
 
         {editingRoom && (
-          <Select label="Status Ketersediaan" error={errors.status?.message} {...register('status')}>
-            <option value="kosong">Kosong (Tersedia untuk disewa)</option>
-            <option value="terisi">Terisi (Sedang ada penyewa)</option>
-            <option value="dipesan">Dipesan (Dalam Proses Booking)</option>
-            <option value="maintenance">Perbaikan (Maintenance)</option>
-          </Select>
+          <div>
+            <Select
+              label="Status Ketersediaan Kamar"
+              error={errors.status?.message}
+              disabled={editingRoom.status === 'terisi'}
+              {...register('status')}
+            >
+              <option value="kosong">Kosong (Tersedia untuk disewa)</option>
+              <option value="terisi">Terisi (Sedang ada penyewa)</option>
+              <option value="maintenance">Perbaikan (Maintenance)</option>
+            </Select>
+            {editingRoom.status === 'terisi' && (
+              <p className="text-[11px] text-amber-700 mt-1 font-medium">
+                Kamar sedang terisi oleh penyewa aktif ({editingRoom.active_tenancy?.tenant_name || 'Penghuni'}). Lakukan checkout untuk mengosongkan kamar.
+              </p>
+            )}
+          </div>
         )}
 
         <RoomImageUploader

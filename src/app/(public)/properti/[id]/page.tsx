@@ -289,6 +289,18 @@ export default function PublicPropertyDetailPage({
                 Tanya Pengelola via WhatsApp
               </a>
 
+              {property.tiktok_url && (
+                <a
+                  href={property.tiktok_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm text-center flex items-center justify-center gap-2 shadow-sm transition-all"
+                >
+                  <span>🎵</span>
+                  <span>Lihat Video Tur di TikTok</span>
+                </a>
+              )}
+
               {/* Security & Comfort Assurances */}
               <div className="pt-4 border-t border-slate-100 space-y-2">
                 <div className="flex items-center gap-2 text-[11px] text-slate-500">

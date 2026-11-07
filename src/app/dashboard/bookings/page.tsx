@@ -4,8 +4,9 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Booking } from '@/lib/types';
 import { BookingTable } from '@/components/admin/BookingTable';
-import { BookingDetailDrawer } from '@/components/admin/BookingDetailDrawer';
+import { BookingDetailDrawer, NegotiateBookingPayload } from '@/components/admin/BookingDetailDrawer';
 import { KtpPreviewModal } from '@/components/admin/KtpPreviewModal';
+import { ConfirmDeleteModal } from '@/components/admin/ConfirmDeleteModal';
 import { 
   CalendarCheck, 
   Search, 
@@ -24,8 +25,10 @@ export default function AdminBookingsPage() {
   const [detailBooking, setDetailBooking] = useState<Booking | null>(null);
   const [approveConfirmBooking, setApproveConfirmBooking] = useState<Booking | null>(null);
   const [rejectPromptBooking, setRejectPromptBooking] = useState<Booking | null>(null);
+  const [deletingBooking, setDeletingBooking] = useState<Booking | null>(null);
   const [rejectReason, setRejectReason] = useState<string>('');
   const [actionError, setActionError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // KTP Preview Modal State
   const [ktpModalOpen, setKtpModalOpen] = useState(false);
@@ -95,6 +98,60 @@ export default function AdminBookingsPage() {
     },
     onError: (err: any) => {
       setActionError(err.message);
+    },
+  });
+
+  // Negotiate Mutation
+  const negotiateMutation = useMutation({
+    mutationFn: async (payload: NegotiateBookingPayload) => {
+      setActionError(null);
+      const res = await fetch(`/api/proxy/admin/bookings/${payload.bookingId}/negotiate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          offered_price: payload.offered_price,
+          party: payload.party,
+          notes: payload.notes,
+          accept_deal: payload.accept_deal,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || 'Gagal menyimpan negosiasi harga.');
+      }
+      return data;
+    },
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-bookings'] });
+      if (res?.data) {
+        setDetailBooking(res.data);
+      }
+    },
+    onError: (err: any) => {
+      setActionError(err.message);
+    },
+  });
+
+  // Delete Mutation
+  const deleteMutation = useMutation({
+    mutationFn: async (bookingId: string) => {
+      setDeleteError(null);
+      const res = await fetch(`/api/proxy/admin/bookings/${bookingId}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || 'Gagal menghapus permohonan booking.');
+      }
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-bookings'] });
+      setDeletingBooking(null);
+      setDetailBooking(null);
+    },
+    onError: (err: any) => {
+      setDeleteError(err.message);
     },
   });
 
@@ -171,6 +228,10 @@ export default function AdminBookingsPage() {
           setRejectPromptBooking(b);
           setRejectReason('');
         }}
+        onDelete={(b) => {
+          setDeleteError(null);
+          setDeletingBooking(b);
+        }}
       />
 
       {/* Booking Detail Drawer Component */}
@@ -183,6 +244,10 @@ export default function AdminBookingsPage() {
           setRejectReason('');
         }}
         onOpenKtpModal={handleOpenKtpModal}
+        onNegotiate={async (payload) => {
+          await negotiateMutation.mutateAsync(payload);
+        }}
+        isNegotiating={negotiateMutation.isPending}
       />
 
       {/* KTP Preview Modal Component */}
@@ -311,6 +376,25 @@ export default function AdminBookingsPage() {
           </div>
         </div>
       )}
+
+      {/* DELETE CONFIRMATION MODAL */}
+      <ConfirmDeleteModal
+        isOpen={Boolean(deletingBooking)}
+        onClose={() => {
+          setDeletingBooking(null);
+          setDeleteError(null);
+        }}
+        title="Hapus Data Booking"
+        description="Apakah Anda yakin ingin menghapus permohonan booking berikut?"
+        itemName={
+          deletingBooking
+            ? `${deletingBooking.name} — Kamar ${deletingBooking.room?.room_number || '-'}`
+            : undefined
+        }
+        onConfirm={() => deletingBooking && deleteMutation.mutate(deletingBooking.id)}
+        isDeleting={deleteMutation.isPending}
+        errorMessage={deleteError}
+      />
     </div>
   );
 }

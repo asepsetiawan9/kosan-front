@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Button } from '@/components/ui/Button';
 import { InvoiceItemRow } from '@/components/admin/InvoiceItemRow';
-import { Tenancy } from '@/lib/types';
+import { Invoice, Tenancy } from '@/lib/types';
 import { formatRupiah } from '@/lib/api';
 
 const itemSchema = z.object({
@@ -22,7 +22,9 @@ const itemSchema = z.object({
 export const invoiceSchema = z.object({
   tenancy_id: z.string().min(1, 'Pilih penyewa'),
   period: z.string().regex(/^\d{4}-\d{2}$/, 'Format periode YYYY-MM'),
-  due_date: z.string().min(1, 'Tanggal jatuh tempo wajib diisi'),
+  due_date: z.string().min(1, 'Tanggal jatuh tempo ke-1 wajib diisi'),
+  due_date_2: z.string().optional().or(z.literal('')),
+  due_date_3: z.string().optional().or(z.literal('')),
   items: z.array(itemSchema).min(1, 'Minimal 1 baris rincian item'),
 });
 
@@ -32,22 +34,36 @@ interface InvoiceFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   activeTenancies: Tenancy[];
+  editingInvoice?: Invoice | null;
   onSubmit: (values: InvoiceFormValues) => Promise<void> | void;
   errorMessage: string | null;
 }
+
+const addDays = (dateStr: string, days: number): string => {
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return '';
+  d.setDate(d.getDate() + days);
+  return d.toISOString().split('T')[0];
+};
 
 export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
   isOpen,
   onClose,
   activeTenancies,
+  editingInvoice,
   onSubmit,
   errorMessage,
 }) => {
+  const defaultDue1 = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+  const defaultDue2 = addDays(defaultDue1, 3);
+  const defaultDue3 = addDays(defaultDue1, 7);
+
   const {
     register,
     control,
     handleSubmit,
     watch,
+    setValue,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<InvoiceFormValues>({
@@ -55,7 +71,9 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
     defaultValues: {
       tenancy_id: '',
       period: new Date().toISOString().slice(0, 7),
-      due_date: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      due_date: defaultDue1,
+      due_date_2: defaultDue2,
+      due_date_3: defaultDue3,
       items: [{ description: 'Biaya Sewa Kamar Bulanan', amount: 1500000, item_type: 'sewa' }],
     },
   });
@@ -66,15 +84,36 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
   });
 
   React.useEffect(() => {
-    if (isOpen) {
+    if (!isOpen) return;
+
+    if (editingInvoice) {
+      const d1 = editingInvoice.due_date_1 || editingInvoice.due_date || defaultDue1;
+      reset({
+        tenancy_id: editingInvoice.tenancy_id,
+        period: editingInvoice.period,
+        due_date: d1,
+        due_date_2: editingInvoice.due_date_2 || addDays(d1, 3),
+        due_date_3: editingInvoice.due_date_3 || addDays(d1, 7),
+        items:
+          editingInvoice.items && editingInvoice.items.length > 0
+            ? editingInvoice.items.map((item) => ({
+                description: item.description,
+                amount: Number(item.amount),
+                item_type: item.item_type,
+              }))
+            : [{ description: 'Biaya Sewa Kamar Bulanan', amount: Number(editingInvoice.total_amount), item_type: 'sewa' }],
+      });
+    } else {
       reset({
         tenancy_id: '',
         period: new Date().toISOString().slice(0, 7),
-        due_date: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        due_date: defaultDue1,
+        due_date_2: defaultDue2,
+        due_date_3: defaultDue3,
         items: [{ description: 'Biaya Sewa Kamar Bulanan', amount: 1500000, item_type: 'sewa' }],
       });
     }
-  }, [isOpen, reset]);
+  }, [isOpen, editingInvoice, reset, defaultDue1, defaultDue2, defaultDue3]);
 
   const watchItems = watch('items') || [];
   const totalCalculated = watchItems.reduce(
@@ -82,12 +121,21 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
     0
   );
 
+  const handleDue1Change = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    setValue('due_date', val, { shouldValidate: true });
+    if (val) {
+      setValue('due_date_2', addDays(val, 3));
+      setValue('due_date_3', addDays(val, 7));
+    }
+  };
+
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Penerbitan Tagihan Manual"
-      description="Rincikan komponen biaya sewa, iuran air, listrik, denda, atau deposit"
+      title={editingInvoice ? `Edit Tagihan ${editingInvoice.invoice_number}` : 'Penerbitan Tagihan Manual'}
+      description="Atur jatuh tempo bertingkat (JT ke-1, JT ke-2, JT ke-3) dan rincian biaya sewa"
       maxWidth="xl"
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -97,37 +145,68 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
           </div>
         )}
 
-        <Select
-          label="Pilih Penyewa Aktif *"
-          error={errors.tenancy_id?.message}
-          {...register('tenancy_id')}
-        >
-          <option value="">-- Pilih Penyewa / Kamar --</option>
-          {activeTenancies.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.tenant_name} — Kamar {t.room?.room_number} (Tgl {t.billing_due_day}/bln)
-            </option>
-          ))}
-        </Select>
-
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Select
+            label="Pilih Penyewa Aktif *"
+            error={errors.tenancy_id?.message}
+            disabled={Boolean(editingInvoice)}
+            {...register('tenancy_id')}
+          >
+            <option value="">-- Pilih Penyewa / Kamar --</option>
+            {activeTenancies.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.tenant_name} — Kamar {t.room?.room_number} (Tgl {t.billing_due_day}/bln)
+              </option>
+            ))}
+            {editingInvoice &&
+              !activeTenancies.some((t) => t.id === editingInvoice.tenancy_id) && (
+                <option value={editingInvoice.tenancy_id}>
+                  {editingInvoice.tenancy?.tenant_name || 'Penyewa'} — Kamar{' '}
+                  {editingInvoice.tenancy?.room?.room_number || '-'}
+                </option>
+              )}
+          </Select>
+
           <Input
             label="Periode Tagihan (YYYY-MM) *"
             type="month"
             error={errors.period?.message}
             {...register('period')}
           />
+        </div>
 
-          <Input
-            label="Batas Akhir Bayar (Jatuh Tempo) *"
-            type="date"
-            error={errors.due_date?.message}
-            {...register('due_date')}
-          />
+        {/* Jatuh Tempo Bertingkat (JT ke-1, JT ke-2, JT ke-3) */}
+        <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+          <p className="text-xs font-bold text-slate-700">
+            Pengaturan Jatuh Tempo Bertingkat (JT ke-1, JT ke-2, JT ke-3)
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Input
+              label="Jatuh Tempo ke-1 *"
+              type="date"
+              error={errors.due_date?.message}
+              {...register('due_date')}
+              onChange={handleDue1Change}
+            />
+
+            <Input
+              label="Jatuh Tempo ke-2"
+              type="date"
+              error={errors.due_date_2?.message}
+              {...register('due_date_2')}
+            />
+
+            <Input
+              label="Jatuh Tempo ke-3"
+              type="date"
+              error={errors.due_date_3?.message}
+              {...register('due_date_3')}
+            />
+          </div>
         </div>
 
         {/* Line Items Repeater */}
-        <div className="space-y-3 pt-2">
+        <div className="space-y-3 pt-1">
           <div className="flex items-center justify-between">
             <label className="text-xs font-semibold text-slate-700">
               Rincian Item Biaya (Line Items) *
@@ -177,7 +256,7 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
             isLoading={isSubmitting}
             className="gradient-emerald-glow shadow-emerald-glow cursor-pointer"
           >
-            Terbitkan Tagihan Sekarang
+            {editingInvoice ? 'Simpan Perubahan Tagihan' : 'Terbitkan Tagihan Sekarang'}
           </Button>
         </div>
       </form>

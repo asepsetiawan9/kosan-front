@@ -19,6 +19,7 @@ const propertySchema = z.object({
   latitude: z.number().nullable().optional(),
   longitude: z.number().nullable().optional(),
   google_maps_url: z.string().url('Format URL peta tidak valid').optional().or(z.literal('')),
+  tiktok_url: z.string().url('Format URL TikTok tidak valid').optional().or(z.literal('')),
   owner_name: z.string().min(2, 'Nama pemilik wajib diisi'),
   owner_phone: z.string().optional().or(z.literal('')),
   owner_email: z.string().email('Format email tidak valid').optional().or(z.literal('')),
@@ -58,6 +59,7 @@ export const PropertyFormModal: React.FC<PropertyFormModalProps> = ({
       latitude: editingProperty?.latitude ?? undefined,
       longitude: editingProperty?.longitude ?? undefined,
       google_maps_url: editingProperty?.google_maps_url || '',
+      tiktok_url: editingProperty?.tiktok_url || '',
       owner_name: editingProperty?.owner_name || '',
       owner_phone: editingProperty?.owner_phone || '',
       owner_email: editingProperty?.owner_email || '',
@@ -75,6 +77,7 @@ export const PropertyFormModal: React.FC<PropertyFormModalProps> = ({
         latitude: editingProperty.latitude ?? undefined,
         longitude: editingProperty.longitude ?? undefined,
         google_maps_url: editingProperty.google_maps_url || '',
+        tiktok_url: editingProperty.tiktok_url || '',
         owner_name: editingProperty.owner_name,
         owner_phone: editingProperty.owner_phone || '',
         owner_email: editingProperty.owner_email || '',
@@ -89,6 +92,7 @@ export const PropertyFormModal: React.FC<PropertyFormModalProps> = ({
         latitude: undefined,
         longitude: undefined,
         google_maps_url: '',
+        tiktok_url: '',
         owner_name: '',
         owner_phone: '',
         owner_email: '',
@@ -190,10 +194,17 @@ export const PropertyFormModal: React.FC<PropertyFormModalProps> = ({
           </div>
         </div>
 
-        {/* Section 3: Integrasi Google Maps */}
+        {/* Section 3: Integrasi Google Maps & TikTok */}
         <div>
-          <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-3">Integrasi Google Maps</h4>
+          <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-3">Integrasi Google Maps & TikTok</h4>
           <div className="space-y-3">
+            <Input
+              label="Tautan Video / Akun TikTok Properti (Opsional)"
+              placeholder="https://www.tiktok.com/@kosanku/video/..."
+              error={errors.tiktok_url?.message}
+              {...register('tiktok_url')}
+            />
+
             <Input
               label="Tautan Google Maps URL"
               placeholder="https://maps.google.com/?q=-6.8858340,107.6139120"

@@ -1,10 +1,18 @@
 'use client';
 
-import React from 'react';
-import { X, ExternalLink, ShieldCheck } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, ExternalLink, ShieldCheck, Handshake, CheckCircle2, Loader2 } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Booking } from '@/lib/types';
 import { formatRupiah } from '@/lib/api';
+
+export interface NegotiateBookingPayload {
+  bookingId: string;
+  offered_price: number;
+  party: 'admin' | 'calon_penghuni';
+  notes: string;
+  accept_deal: boolean;
+}
 
 interface BookingDetailDrawerProps {
   booking: Booking | null;
@@ -12,6 +20,8 @@ interface BookingDetailDrawerProps {
   onApprove: (booking: Booking) => void;
   onReject: (booking: Booking) => void;
   onOpenKtpModal?: (url: string, name: string) => void;
+  onNegotiate?: (payload: NegotiateBookingPayload) => Promise<void>;
+  isNegotiating?: boolean;
 }
 
 export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = ({
@@ -20,15 +30,41 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = ({
   onApprove,
   onReject,
   onOpenKtpModal,
+  onNegotiate,
+  isNegotiating = false,
 }) => {
+  const [offeredPrice, setOfferedPrice] = useState<number>(0);
+  const [party, setParty] = useState<'calon_penghuni' | 'admin'>('calon_penghuni');
+  const [notes, setNotes] = useState<string>('');
+
+  useEffect(() => {
+    if (booking) {
+      setOfferedPrice(
+        Number(booking.agreed_price || booking.offered_price || booking.room?.base_price || 0)
+      );
+      setNotes('');
+    }
+  }, [booking]);
+
   if (!booking) return null;
+
+  const handleSaveOffer = async (acceptDeal: boolean) => {
+    if (!onNegotiate || offeredPrice <= 0) return;
+    await onNegotiate({
+      bookingId: booking.id,
+      offered_price: offeredPrice,
+      party,
+      notes,
+      accept_deal: acceptDeal,
+    });
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
+      <div className="relative w-full max-w-xl max-h-[90vh] flex flex-col bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between shrink-0">
           <h3 className="text-sm font-bold text-slate-900">
-            Detail Permohonan Booking
+            Detail Permohonan Booking & Negosiasi Harga
           </h3>
           <button
             type="button"
@@ -39,7 +75,7 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = ({
           </button>
         </div>
 
-        <div className="p-6 space-y-4 text-xs">
+        <div className="p-6 space-y-4 text-xs overflow-y-auto flex-1">
           <div className="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
             <div>
               <span className="text-slate-400 block text-[10px] uppercase font-bold">Nama Lengkap</span>
@@ -67,10 +103,128 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = ({
                 Unit {booking.room?.room_number} • {booking.room?.name}
               </p>
               <p className="text-[11px] text-slate-500">
-                Tipe {booking.room?.type} ({booking.room ? formatRupiah(booking.room.base_price) : '-'} / bln)
+                Harga Standar: {booking.room ? formatRupiah(booking.room.base_price) : '-'} / bln
               </p>
             </div>
             <StatusBadge status={booking.status} />
+          </div>
+
+          {/* Menu Negosiasi Harga */}
+          <div className="p-4 rounded-2xl border border-indigo-200 bg-indigo-50/40 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Handshake className="w-4 h-4 text-indigo-700" />
+                <span className="text-xs font-bold text-indigo-950">Menu Negosiasi Harga Sewa</span>
+              </div>
+              {booking.agreed_price ? (
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  Disepakati: {formatRupiah(booking.agreed_price)}
+                </span>
+              ) : booking.offered_price ? (
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                  Tawaran Terakhir: {formatRupiah(booking.offered_price)}
+                </span>
+              ) : null}
+            </div>
+
+            {booking.status === 'menunggu' && onNegotiate && (
+              <div className="space-y-2.5 bg-white p-3.5 rounded-xl border border-indigo-100">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Pihak Penawar
+                    </label>
+                    <select
+                      value={party}
+                      onChange={(e) => setParty(e.target.value as 'calon_penghuni' | 'admin')}
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-indigo-600"
+                    >
+                      <option value="calon_penghuni">Tawaran Calon Penghuni</option>
+                      <option value="admin">Counter-Offer Admin</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Nominal Harga (Rp / Bulan)
+                    </label>
+                    <input
+                      type="number"
+                      value={offeredPrice}
+                      onChange={(e) => setOfferedPrice(Number(e.target.value))}
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-600"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Catatan Negosiasi
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Contoh: Diskon khusus kontrak langsung 6 bulan..."
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-indigo-600"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={isNegotiating || offeredPrice <= 0}
+                    onClick={() => handleSaveOffer(false)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer disabled:opacity-50"
+                  >
+                    Catat Tawaran
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isNegotiating || offeredPrice <= 0}
+                    onClick={() => handleSaveOffer(true)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  >
+                    {isNegotiating ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    )}
+                    Sepakati Harga Ini
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Riwayat Negosiasi */}
+            {booking.negotiations && booking.negotiations.length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                <span className="text-[10px] font-bold uppercase text-indigo-800 block">
+                  Riwayat Tawar-Menawar
+                </span>
+                <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                  {booking.negotiations.map((neg) => (
+                    <div
+                      key={neg.id}
+                      className="p-2.5 rounded-xl bg-white border border-slate-200/80 flex items-center justify-between text-[11px]"
+                    >
+                      <div>
+                        <span className="font-bold text-slate-800">
+                          {neg.party === 'admin' ? 'Admin' : 'Calon Penghuni'}:{' '}
+                          {formatRupiah(neg.offered_price)}
+                        </span>
+                        {neg.notes && <p className="text-slate-500 mt-0.5">{neg.notes}</p>}
+                      </div>
+                      <span className="text-[10px] text-slate-400">
+                        {neg.created_at
+                          ? new Date(neg.created_at).toLocaleDateString('id-ID')
+                          : ''}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* KTP Document Access */}
@@ -120,7 +274,7 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = ({
         </div>
 
         {booking.status === 'menunggu' && (
-          <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex justify-end gap-2">
+          <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex justify-end gap-2 shrink-0">
             <button
               type="button"
               onClick={() => onReject(booking)}

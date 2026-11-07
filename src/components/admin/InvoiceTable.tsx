@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Receipt, Check } from 'lucide-react';
+import { Receipt, Check, Trash2, Edit, CalendarClock } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Invoice } from '@/lib/types';
@@ -11,13 +11,42 @@ interface InvoiceTableProps {
   invoices: Invoice[];
   isLoading: boolean;
   onQuickStatus: (invoice: Invoice, newStatus: string) => void;
+  onEditInvoice?: (invoice: Invoice) => void;
+  onOpenPromise?: (invoice: Invoice) => void;
+  onDeleteInvoice?: (invoice: Invoice) => void;
 }
 
 export const InvoiceTable: React.FC<InvoiceTableProps> = ({
   invoices,
   isLoading,
   onQuickStatus,
+  onEditInvoice,
+  onOpenPromise,
+  onDeleteInvoice,
 }) => {
+  const renderDueStageBadge = (stage?: Invoice['due_stage']) => {
+    if (!stage || stage === 'lunas' || stage === 'sebelum_jt') return null;
+
+    const styles: Record<string, string> = {
+      jt_1: 'bg-amber-50 text-amber-700 border-amber-200',
+      jt_2: 'bg-orange-50 text-orange-700 border-orange-200',
+      jt_3: 'bg-rose-50 text-rose-700 border-rose-200',
+    };
+    const labels: Record<string, string> = {
+      jt_1: 'Lewat JT 1',
+      jt_2: 'Lewat JT 2',
+      jt_3: 'Lewat JT 3',
+    };
+
+    return (
+      <span
+        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${styles[stage]}`}
+      >
+        {labels[stage]}
+      </span>
+    );
+  };
+
   return (
     <Card className="p-0 overflow-hidden">
       <div className="overflow-x-auto">
@@ -28,9 +57,9 @@ export const InvoiceTable: React.FC<InvoiceTableProps> = ({
               <th className="py-3.5 px-4">Penyewa & Kamar</th>
               <th className="py-3.5 px-4">Periode</th>
               <th className="py-3.5 px-4">Total Biaya</th>
-              <th className="py-3.5 px-4">Jatuh Tempo</th>
-              <th className="py-3.5 px-4">Status</th>
-              <th className="py-3.5 px-4 md:px-6 text-right">Ubah Status</th>
+              <th className="py-3.5 px-4">Jatuh Tempo (JT 1/2/3)</th>
+              <th className="py-3.5 px-4">Status & Janji Bayar</th>
+              <th className="py-3.5 px-4 md:px-6 text-right">Menu Aksi</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -80,29 +109,88 @@ export const InvoiceTable: React.FC<InvoiceTableProps> = ({
                     {formatRupiah(inv.total_amount)}
                   </td>
 
-                  {/* Jatuh Tempo */}
-                  <td className="py-3.5 px-4 text-xs text-slate-600">
-                    {inv.due_date}
-                  </td>
-
-                  {/* Status */}
+                  {/* Jatuh Tempo Bertingkat */}
                   <td className="py-3.5 px-4">
-                    <StatusBadge status={inv.status} />
+                    <div className="space-y-0.5 text-[11px]">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-bold text-slate-500 w-8">JT 1:</span>
+                        <span className="font-semibold text-slate-800">
+                          {inv.due_date_1 || inv.due_date}
+                        </span>
+                      </div>
+                      {inv.due_date_2 && (
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-amber-600 w-8">JT 2:</span>
+                          <span className="text-slate-600">{inv.due_date_2}</span>
+                        </div>
+                      )}
+                      {inv.due_date_3 && (
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-rose-600 w-8">JT 3:</span>
+                          <span className="text-slate-600">{inv.due_date_3}</span>
+                        </div>
+                      )}
+                    </div>
                   </td>
 
-                  {/* Aksi Ubah Status */}
-                  <td className="py-3.5 px-4 md:px-6 text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      {inv.status !== 'lunas' && (
-                        <button
-                          onClick={() => onQuickStatus(inv, 'lunas')}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer"
-                          title="Tandai Lunas"
+                  {/* Status & Janji Bayar */}
+                  <td className="py-3.5 px-4">
+                    <div className="flex flex-col items-start gap-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <StatusBadge status={inv.status} />
+                        {renderDueStageBadge(inv.due_stage)}
+                      </div>
+                      {inv.active_promise && (
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200"
+                          title={inv.active_promise.notes || 'Janji Bayar Aktif'}
                         >
-                          <Check className="w-3.5 h-3.5" />
-                          Lunas
-                        </button>
+                          <CalendarClock className="w-3 h-3" />
+                          Janji: {inv.active_promise.promised_date}
+                        </span>
                       )}
+                    </div>
+                  </td>
+
+                  {/* Menu Aksi */}
+                  <td className="py-3.5 px-4 md:px-6 text-right">
+                    <div className="flex items-center justify-end gap-1.5">
+                      {inv.status !== 'lunas' && (
+                        <>
+                          {onEditInvoice && (
+                            <button
+                              type="button"
+                              onClick={() => onEditInvoice(inv)}
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-teal-700 hover:bg-teal-50 border border-slate-200 hover:border-teal-200 transition cursor-pointer"
+                              title="Edit Tagihan"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {onOpenPromise && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenPromise(inv)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition cursor-pointer"
+                              title="Catat Janji Bayar"
+                            >
+                              <CalendarClock className="w-3.5 h-3.5" />
+                              Janji Bayar
+                            </button>
+                          )}
+
+                          <button
+                            onClick={() => onQuickStatus(inv, 'lunas')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer"
+                            title="Tandai Lunas"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            Lunas
+                          </button>
+                        </>
+                      )}
+
                       {inv.status === 'lunas' && (
                         <button
                           onClick={() => onQuickStatus(inv, 'belum_bayar')}
@@ -110,6 +198,17 @@ export const InvoiceTable: React.FC<InvoiceTableProps> = ({
                           title="Reset Belum Bayar"
                         >
                           Reset
+                        </button>
+                      )}
+
+                      {onDeleteInvoice && inv.status !== 'lunas' && Number(inv.paid_amount) === 0 && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteInvoice(inv)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition cursor-pointer"
+                          title="Hapus Tagihan"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       )}
                     </div>

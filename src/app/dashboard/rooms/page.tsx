@@ -2,19 +2,21 @@
 
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, CheckCircle2, AlertCircle, X } from 'lucide-react';
+import { Plus, Search, CheckCircle2, AlertCircle, X, DoorClosed, DoorOpen, Users, Wrench } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { RoomTable } from '@/components/admin/RoomTable';
 import { RoomFormModal, RoomFormValues } from '@/components/admin/RoomFormModal';
 import { DeleteRoomModal } from '@/components/admin/DeleteRoomModal';
 import { apiRequest } from '@/lib/api';
-import { Room, Facility, Property } from '@/lib/types';
+import { Room, Facility, Property, Owner } from '@/lib/types';
 
 export default function RoomsManagementPage() {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedProperty, setSelectedProperty] = useState<string>('');
+  const [selectedOwner, setSelectedOwner] = useState<string>('');
+  const [selectedStatus, setSelectedStatus] = useState<string>('');
   const [selectedType, setSelectedType] = useState<string>('');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -30,12 +32,26 @@ export default function RoomsManagementPage() {
     queryFn: () => apiRequest<{ data: Property[] }>('admin/properties?all=1'),
   });
 
-  // Fetch Rooms
+  // Fetch Owners
+  const { data: ownersData } = useQuery<{ data: Owner[] }>({
+    queryKey: ['owners', 'all'],
+    queryFn: () => apiRequest<{ data: Owner[] }>('admin/owners?all=1'),
+  });
+
+  // Fetch All Rooms for status summary counters
+  const { data: allRoomsData } = useQuery<{ data: Room[] }>({
+    queryKey: ['rooms', 'all-summary'],
+    queryFn: () => apiRequest<{ data: Room[] }>('admin/rooms?all=1'),
+  });
+
+  // Fetch Filtered Rooms
   const { data: roomsData, isLoading } = useQuery<{ data: Room[] }>({
-    queryKey: ['rooms', selectedProperty, selectedType, searchTerm],
+    queryKey: ['rooms', selectedProperty, selectedOwner, selectedStatus, selectedType, searchTerm],
     queryFn: () => {
       const params = new URLSearchParams();
       if (selectedProperty) params.append('property_id', selectedProperty);
+      if (selectedOwner) params.append('owner_id', selectedOwner);
+      if (selectedStatus) params.append('status', selectedStatus);
       if (selectedType) params.append('type', selectedType);
       if (searchTerm) params.append('search', searchTerm);
       return apiRequest<{ data: Room[] }>(`admin/rooms?${params.toString()}`);
@@ -49,8 +65,15 @@ export default function RoomsManagementPage() {
   });
 
   const properties = propertiesData?.data || [];
+  const owners = ownersData?.data || [];
   const rooms = roomsData?.data || [];
+  const allRooms = allRoomsData?.data || rooms;
   const facilities = facilitiesData?.data || [];
+
+  const totalCount = allRooms.length;
+  const kosongCount = allRooms.filter((r) => r.status === 'kosong').length;
+  const terisiCount = allRooms.filter((r) => r.status === 'terisi').length;
+  const maintenanceCount = allRooms.filter((r) => r.status === 'maintenance').length;
 
   const buildRoomPayload = (data: RoomFormValues, method?: 'PUT') => {
     if (data.photoFile) {
@@ -59,6 +82,7 @@ export default function RoomsManagementPage() {
         formData.append('_method', method);
       }
       if (data.property_id) formData.append('property_id', data.property_id);
+      if (data.owner_id) formData.append('owner_id', data.owner_id);
       formData.append('room_number', data.room_number);
       formData.append('name', data.name);
       formData.append('type', data.type);
@@ -74,7 +98,11 @@ export default function RoomsManagementPage() {
     }
 
     const { photoFile, ...cleanData } = data;
-    return JSON.stringify(cleanData);
+    return JSON.stringify({
+      ...cleanData,
+      property_id: cleanData.property_id || null,
+      owner_id: cleanData.owner_id || null,
+    });
   };
 
   // Mutations
@@ -88,11 +116,12 @@ export default function RoomsManagementPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['rooms'] });
+      queryClient.invalidateQueries({ queryKey: ['owners'] });
       setIsModalOpen(false);
       setSuccessMessage('Kamar berhasil dibuat.');
     },
-    onError: (err: any) => {
-      setErrorMessage(err.message || 'Gagal membuat kamar.');
+    onError: (err: unknown) => {
+      setErrorMessage(err instanceof Error ? err.message : 'Gagal membuat kamar.');
     },
   });
 
@@ -108,17 +137,39 @@ export default function RoomsManagementPage() {
       const { photoFile, ...cleanData } = data;
       return apiRequest(`admin/rooms/${editingRoom?.id}`, {
         method: 'PUT',
-        body: JSON.stringify(cleanData),
+        body: JSON.stringify({
+          ...cleanData,
+          property_id: cleanData.property_id || null,
+          owner_id: cleanData.owner_id || null,
+        }),
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['rooms'] });
+      queryClient.invalidateQueries({ queryKey: ['owners'] });
       setIsModalOpen(false);
       setEditingRoom(null);
       setSuccessMessage('Data kamar berhasil diperbarui.');
     },
-    onError: (err: any) => {
-      setErrorMessage(err.message || 'Gagal memperbarui kamar.');
+    onError: (err: unknown) => {
+      setErrorMessage(err instanceof Error ? err.message : 'Gagal memperbarui kamar.');
+    },
+  });
+
+  const toggleStatusMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: 'kosong' | 'maintenance' }) =>
+      apiRequest(`admin/rooms/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ status }),
+      }),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['rooms'] });
+      setSuccessMessage(
+        `Status kamar berhasil diubah menjadi ${variables.status === 'kosong' ? 'Kosong' : 'Maintenance'}.`
+      );
+    },
+    onError: (err: unknown) => {
+      setErrorMessage(err instanceof Error ? err.message : 'Gagal mengubah status kamar.');
     },
   });
 
@@ -129,12 +180,17 @@ export default function RoomsManagementPage() {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['rooms'] });
+      queryClient.invalidateQueries({ queryKey: ['owners'] });
       setSuccessMessage(`Kamar ${deletingRoom?.room_number || ''} berhasil dihapus.`);
       setDeletingRoom(null);
       setDeleteError(null);
     },
-    onError: (err: any) => {
-      setDeleteError(err.message || 'Gagal menghapus kamar. Kamar mungkin sedang memiliki penyewa aktif.');
+    onError: (err: unknown) => {
+      setDeleteError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal menghapus kamar. Kamar mungkin sedang memiliki penyewa aktif.'
+      );
     },
   });
 
@@ -200,7 +256,9 @@ export default function RoomsManagementPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-slate-900">Manajemen Kamar</h2>
-          <p className="text-xs text-slate-500 mt-0.5">Kelola informasi unit, fasilitas pendukung, dan tarif bulanan</p>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Kelola status ketersediaan unit (Terisi / Kosong), pemilik kamar, fasilitas, dan tarif bulanan
+          </p>
         </div>
         <Button onClick={openCreateModal} className="gradient-emerald-glow shadow-emerald-glow cursor-pointer">
           <Plus className="w-4 h-4" />
@@ -208,9 +266,88 @@ export default function RoomsManagementPage() {
         </Button>
       </div>
 
+      {/* Ringkasan Status Kamar (Terisi / Kosong / Maintenance) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <button
+          type="button"
+          onClick={() => setSelectedStatus('')}
+          className={`p-4 rounded-2xl border text-left transition cursor-pointer ${
+            selectedStatus === ''
+              ? 'bg-teal-50/70 border-teal-300 shadow-xs'
+              : 'bg-white border-slate-200/90 hover:bg-slate-50'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-500">Total Kamar</span>
+            <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+              <DoorClosed className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-2xl font-black text-slate-900 mt-1">{totalCount}</p>
+          <p className="text-[11px] text-slate-400">Seluruh unit terdaftar</p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSelectedStatus(selectedStatus === 'kosong' ? '' : 'kosong')}
+          className={`p-4 rounded-2xl border text-left transition cursor-pointer ${
+            selectedStatus === 'kosong'
+              ? 'bg-emerald-50/80 border-emerald-300 shadow-xs'
+              : 'bg-white border-slate-200/90 hover:bg-slate-50'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-emerald-700">Kamar Kosong</span>
+            <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+              <DoorOpen className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-2xl font-black text-emerald-700 mt-1">{kosongCount}</p>
+          <p className="text-[11px] text-slate-400">Siap disewakan</p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSelectedStatus(selectedStatus === 'terisi' ? '' : 'terisi')}
+          className={`p-4 rounded-2xl border text-left transition cursor-pointer ${
+            selectedStatus === 'terisi'
+              ? 'bg-sky-50/80 border-sky-300 shadow-xs'
+              : 'bg-white border-slate-200/90 hover:bg-slate-50'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-sky-700">Kamar Terisi</span>
+            <div className="w-8 h-8 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center">
+              <Users className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-2xl font-black text-sky-700 mt-1">{terisiCount}</p>
+          <p className="text-[11px] text-slate-400">Sedang dihuni aktif</p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSelectedStatus(selectedStatus === 'maintenance' ? '' : 'maintenance')}
+          className={`p-4 rounded-2xl border text-left transition cursor-pointer ${
+            selectedStatus === 'maintenance'
+              ? 'bg-amber-50/80 border-amber-300 shadow-xs'
+              : 'bg-white border-slate-200/90 hover:bg-slate-50'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-amber-700">Maintenance</span>
+            <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+              <Wrench className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-2xl font-black text-amber-700 mt-1">{maintenanceCount}</p>
+          <p className="text-[11px] text-slate-400">Dalam perbaikan</p>
+        </button>
+      </div>
+
       {/* Filter and Search Bar */}
       <Card className="p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -221,6 +358,30 @@ export default function RoomsManagementPage() {
               className="w-full pl-9 pr-3.5 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition"
             />
           </div>
+
+          <select
+            value={selectedStatus}
+            onChange={(e) => setSelectedStatus(e.target.value)}
+            className="w-full px-3.5 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition text-slate-700"
+          >
+            <option value="">Semua Status Kamar</option>
+            <option value="kosong">Kosong (Tersedia)</option>
+            <option value="terisi">Terisi (Dihuni)</option>
+            <option value="maintenance">Maintenance (Perbaikan)</option>
+          </select>
+
+          <select
+            value={selectedOwner}
+            onChange={(e) => setSelectedOwner(e.target.value)}
+            className="w-full px-3.5 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition text-slate-700"
+          >
+            <option value="">Semua Pemilik Kamar</option>
+            {owners.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+          </select>
 
           <select
             value={selectedProperty}
@@ -255,6 +416,9 @@ export default function RoomsManagementPage() {
         isLoading={isLoading}
         onEditRoom={openEditModal}
         onDeleteRoom={handleDelete}
+        onToggleStatus={(room, nextStatus) =>
+          toggleStatusMutation.mutate({ id: room.id, status: nextStatus })
+        }
       />
 
       {/* Modal Form Tambah / Edit Kamar Component */}
@@ -264,6 +428,7 @@ export default function RoomsManagementPage() {
         editingRoom={editingRoom}
         facilities={facilities}
         properties={properties}
+        owners={owners}
         onSubmit={handleFormSubmit}
         errorMessage={errorMessage}
       />

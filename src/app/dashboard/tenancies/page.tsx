@@ -9,6 +9,7 @@ import { TenancyTable } from '@/components/admin/TenancyTable';
 import { TenancyFormModal, TenancyFormValues } from '@/components/admin/TenancyFormModal';
 import { CheckoutModal, CheckoutFormValues } from '@/components/admin/CheckoutModal';
 import { TenantDocumentsDrawer } from '@/components/admin/TenantDocumentsDrawer';
+import { ConfirmDeleteModal } from '@/components/admin/ConfirmDeleteModal';
 import { apiRequest } from '@/lib/api';
 import { Tenancy, Room } from '@/lib/types';
 
@@ -20,6 +21,8 @@ export default function TenanciesManagementPage() {
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [selectedTenancy, setSelectedTenancy] = useState<Tenancy | null>(null);
+  const [deletingTenancy, setDeletingTenancy] = useState<Tenancy | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [selectedTenantDocs, setSelectedTenantDocs] = useState<{
     isOpen: boolean;
     tenancy: Tenancy | null;
@@ -83,6 +86,22 @@ export default function TenanciesManagementPage() {
     },
     onError: (err: unknown) => {
       setErrorMessage(err instanceof Error ? err.message : 'Gagal melakukan checkout.');
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiRequest(`admin/tenancies/${id}`, {
+        method: 'DELETE',
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tenancies'] });
+      setSuccessMessage(`Riwayat sewa ${deletingTenancy?.tenant_name || ''} berhasil dihapus.`);
+      setDeletingTenancy(null);
+      setDeleteError(null);
+    },
+    onError: (err: unknown) => {
+      setDeleteError(err instanceof Error ? err.message : 'Gagal menghapus riwayat penyewa.');
     },
   });
 
@@ -179,6 +198,10 @@ export default function TenanciesManagementPage() {
         isLoading={isLoading}
         onCheckout={openCheckoutModal}
         onViewDocuments={(t) => setSelectedTenantDocs({ isOpen: true, tenancy: t })}
+        onDeleteTenancy={(t) => {
+          setDeleteError(null);
+          setDeletingTenancy(t);
+        }}
       />
 
       {/* Modal Registrasi Penyewa Component */}
@@ -197,6 +220,24 @@ export default function TenanciesManagementPage() {
         selectedTenancy={selectedTenancy}
         onSubmit={onCheckout}
         errorMessage={errorMessage}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(deletingTenancy)}
+        onClose={() => {
+          setDeletingTenancy(null);
+          setDeleteError(null);
+        }}
+        title="Hapus Riwayat Sewa"
+        description="Apakah Anda yakin ingin menghapus data riwayat sewa penghuni berikut?"
+        itemName={
+          deletingTenancy
+            ? `${deletingTenancy.tenant_name} — Kamar ${deletingTenancy.room?.room_number || '-'}`
+            : undefined
+        }
+        onConfirm={() => deletingTenancy && deleteMutation.mutate(deletingTenancy.id)}
+        isDeleting={deleteMutation.isPending}
+        errorMessage={deleteError}
       />
 
       {/* Drawer Berkas Identitas Penghuni */}

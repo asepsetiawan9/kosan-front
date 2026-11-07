@@ -57,6 +57,7 @@ export interface Property {
   latitude?: number | null;
   longitude?: number | null;
   google_maps_url?: string | null;
+  tiktok_url?: string | null;
   owner_name: string;
   owner_phone?: string | null;
   owner_email?: string | null;
@@ -74,15 +75,39 @@ export interface Property {
   updated_at?: string;
 }
 
+export interface Owner {
+  id: string;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  bank_name?: string | null;
+  bank_account_number?: string | null;
+  bank_account_holder?: string | null;
+  notes?: string | null;
+  is_active: boolean;
+  total_rooms?: number;
+  occupied_rooms?: number;
+  available_rooms?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface Room {
   id: string;
   property_id?: string | null;
+  owner_id?: string | null;
   property?: Property | {
     id: string;
     name: string;
     city?: string | null;
     address?: string | null;
     google_maps_url?: string | null;
+  } | null;
+  owner?: Owner | {
+    id: string;
+    name: string;
+    phone?: string | null;
+    email?: string | null;
   } | null;
   room_number: string;
   name: string;
@@ -130,6 +155,36 @@ export interface InvoiceItem {
   item_type: 'sewa' | 'deposit' | 'listrik' | 'air' | 'denda' | 'lain_lain';
 }
 
+export interface PaymentPromise {
+  id: string;
+  invoice_id: string;
+  tenancy_id: string;
+  promised_date: string;
+  promised_amount: number;
+  notes?: string | null;
+  status: 'aktif' | 'ditepati' | 'diingkari';
+  invoice?: {
+    id: string;
+    invoice_number: string;
+    period: string;
+    total_amount: number;
+    paid_amount: number;
+    status: string;
+    due_date: string;
+  } | null;
+  tenancy?: {
+    id: string;
+    tenant_name: string;
+    tenant_phone: string;
+    room?: {
+      id: string;
+      room_number: string;
+      name: string;
+    } | null;
+  } | null;
+  created_at?: string;
+}
+
 export interface Invoice {
   id: string;
   tenancy_id: string;
@@ -137,10 +192,31 @@ export interface Invoice {
   period: string;
   total_amount: number;
   paid_amount: number;
+  remaining_amount?: number;
   status: 'belum_bayar' | 'sebagian_dibayar' | 'menunggu_verifikasi' | 'lunas' | 'terlambat' | 'dibatalkan';
   due_date: string;
+  due_date_1?: string;
+  due_date_2?: string | null;
+  due_date_3?: string | null;
+  due_stage?: 'sebelum_jt' | 'jt_1' | 'jt_2' | 'jt_3' | 'lunas';
   tenancy?: Tenancy;
   items?: InvoiceItem[];
+  active_promise?: {
+    id: string;
+    promised_date: string;
+    promised_amount: number;
+    notes?: string | null;
+    status: 'aktif' | 'ditepati' | 'diingkari';
+  } | null;
+  payment_promises?: PaymentPromise[];
+  created_at?: string;
+}
+
+export interface BookingNegotiation {
+  id: string;
+  party: 'admin' | 'calon_penghuni';
+  offered_price: number;
+  notes?: string | null;
   created_at?: string;
 }
 
@@ -151,6 +227,9 @@ export interface Booking {
   phone: string;
   email?: string | null;
   requested_move_in: string;
+  offered_price?: number | null;
+  agreed_price?: number | null;
+  negotiation_notes?: string | null;
   status: 'menunggu' | 'disetujui' | 'ditolak' | 'dibatalkan';
   rejection_reason?: string | null;
   expires_at: string;
@@ -165,6 +244,7 @@ export interface Booking {
     status: string;
     primary_image?: string;
   };
+  negotiations?: BookingNegotiation[];
 }
 
 export type ComplaintCategory = 'fasilitas_rusak' | 'kebersihan' | 'keamanan' | 'lainnya';
@@ -384,6 +464,107 @@ export interface FinancialSummary {
   transactions_count: number;
 }
 
+export interface OwnersReportItem {
+  owner_id: string;
+  owner_name: string;
+  owner_phone?: string | null;
+  bank_name?: string | null;
+  bank_account_number?: string | null;
+  bank_account_holder?: string | null;
+  total_rooms: number;
+  occupied_rooms: number;
+  available_rooms: number;
+  occupancy_rate: number;
+  total_invoiced: number;
+  total_collected: number;
+  total_uncollected: number;
+  rooms: Array<{
+    room_id: string;
+    room_number: string;
+    room_name: string;
+    property_name?: string | null;
+    status: string;
+    base_price: number;
+    tenant_name?: string | null;
+    invoiced: number;
+    collected: number;
+    uncollected: number;
+  }>;
+}
+
+export interface OwnersReportData {
+  period_prefix: string;
+  summary: {
+    owners_count: number;
+    total_invoiced: number;
+    total_collected: number;
+    total_uncollected: number;
+  };
+  owners: OwnersReportItem[];
+}
+
+export interface UncollectedReportItem {
+  id: string;
+  invoice_number: string;
+  period: string;
+  status: string;
+  due_date?: string | null;
+  due_date_2?: string | null;
+  due_date_3?: string | null;
+  due_stage?: string;
+  days_overdue: number;
+  aging_bucket: string;
+  total_amount: number;
+  paid_amount: number;
+  remaining_amount: number;
+  tenant_name?: string | null;
+  tenant_phone?: string | null;
+  room_number?: string | null;
+  property_name?: string | null;
+  owner_name?: string | null;
+  promised_date?: string | null;
+}
+
+export interface UncollectedReportData {
+  summary: {
+    invoices_count: number;
+    total_outstanding: number;
+    aging_buckets: {
+      '0_7': number;
+      '8_30': number;
+      '31_60': number;
+      gt_60: number;
+    };
+  };
+  items: UncollectedReportItem[];
+}
+
+export interface CollectedReportItem {
+  id: string;
+  invoice_number: string;
+  period: string;
+  status: string;
+  total_amount: number;
+  collected_amount: number;
+  paid_at?: string | null;
+  payment_method: string;
+  tenant_name?: string | null;
+  tenant_phone?: string | null;
+  room_number?: string | null;
+  property_name?: string | null;
+  owner_name?: string | null;
+}
+
+export interface CollectedReportData {
+  summary: {
+    invoices_count: number;
+    total_collected: number;
+    total_invoiced: number;
+    collection_rate: number;
+  };
+  items: CollectedReportItem[];
+}
+
 // Billing Templates
 export interface BillingTemplate {
   id: string;
@@ -423,6 +604,22 @@ export interface BillingLog {
   message_preview: string;
   sent_at: string;
   admin_name: string;
+}
+
+export interface SiteSettings {
+  site_name: string;
+  site_tagline: string;
+  hero_title: string;
+  hero_subtitle: string;
+  contact_phone: string;
+  contact_whatsapp: string;
+  contact_email: string;
+  contact_address: string;
+  social_tiktok: string;
+  social_instagram: string;
+  announcement_banner: string;
+  announcement_active: boolean;
+  footer_copyright: string;
 }
 
 

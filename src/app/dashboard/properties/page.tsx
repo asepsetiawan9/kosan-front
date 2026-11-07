@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { PropertyTable } from '@/components/admin/PropertyTable';
 import { PropertyFormModal, PropertyFormValues } from '@/components/admin/PropertyFormModal';
+import { ConfirmDeleteModal } from '@/components/admin/ConfirmDeleteModal';
 import { apiRequest } from '@/lib/api';
 import { Property } from '@/lib/types';
 
@@ -15,6 +16,8 @@ export default function PropertiesManagementPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProperty, setEditingProperty] = useState<Property | null>(null);
+  const [deletingProperty, setDeletingProperty] = useState<Property | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -72,9 +75,11 @@ export default function PropertiesManagementPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['properties'] });
       setSuccessMessage('Properti berhasil dihapus.');
+      setDeletingProperty(null);
+      setDeleteError(null);
     },
     onError: (err: any) => {
-      setErrorMessage(err.message || 'Gagal menghapus properti. Pastikan tidak ada kamar terdaftar.');
+      setDeleteError(err.message || 'Gagal menghapus properti. Pastikan tidak ada kamar terdaftar.');
     },
   });
 
@@ -91,9 +96,8 @@ export default function PropertiesManagementPage() {
   };
 
   const handleDelete = (prop: Property) => {
-    if (confirm(`Apakah Anda yakin ingin menghapus properti "${prop.name}"?`)) {
-      deleteMutation.mutate(prop.id);
-    }
+    setDeleteError(null);
+    setDeletingProperty(prop);
   };
 
   const handleFormSubmit = async (values: PropertyFormValues) => {
@@ -178,6 +182,25 @@ export default function PropertiesManagementPage() {
         editingProperty={editingProperty}
         onSubmit={handleFormSubmit}
         errorMessage={errorMessage}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(deletingProperty)}
+        onClose={() => {
+          setDeletingProperty(null);
+          setDeleteError(null);
+        }}
+        title="Hapus Properti Kosan"
+        description="Apakah Anda yakin ingin menghapus properti berikut?"
+        itemName={deletingProperty?.name}
+        warningNote={
+          (deletingProperty?.total_rooms ?? 0) > 0
+            ? `Properti ini masih memiliki ${deletingProperty?.total_rooms} unit kamar terdaftar. Pindahkan atau hapus kamar terlebih dahulu.`
+            : undefined
+        }
+        onConfirm={() => deletingProperty && deleteMutation.mutate(deletingProperty.id)}
+        isDeleting={deleteMutation.isPending}
+        errorMessage={deleteError}
       />
     </div>
   );
