@@ -41,9 +41,17 @@ export const Navbar: React.FC = () => {
         <div className="flex items-center justify-between h-18">
           {/* Brand Logo */}
           <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-xl gradient-emerald-glow text-white shadow-emerald-glow flex items-center justify-center transition-transform group-hover:scale-105">
-              <Building2 className="w-5 h-5" />
-            </div>
+            {siteSettings?.site_logo ? (
+              <img
+                src={siteSettings.site_logo}
+                alt={siteSettings?.site_name || 'Logo'}
+                className="w-10 h-10 rounded-xl object-cover border border-slate-200/80 shadow-xs transition-transform group-hover:scale-105"
+              />
+            ) : (
+              <div className="w-10 h-10 rounded-xl gradient-emerald-glow text-white shadow-emerald-glow flex items-center justify-center transition-transform group-hover:scale-105">
+                <Building2 className="w-5 h-5" />
+              </div>
+            )}
             <div>
               <span className="text-lg font-extrabold text-slate-900 tracking-tight block leading-tight">
                 {siteSettings?.site_name || (
@@ -53,7 +61,7 @@ export const Navbar: React.FC = () => {
                 )}
               </span>
               <span className="text-[11px] font-semibold text-slate-500 tracking-wide uppercase">
-                Modern Living & Comfort
+                {siteSettings?.brand_subtitle || 'ANUGRAH GROUP CIKARANG'}
               </span>
             </div>
           </Link>

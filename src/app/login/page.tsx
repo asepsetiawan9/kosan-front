@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { Building2, Lock, Mail, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Building2, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
@@ -28,8 +28,8 @@ export default function LoginPage() {
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: 'admin@kosan.com',
-      password: 'password123',
+      email: '',
+      password: '',
     },
   });
 
@@ -82,7 +82,7 @@ export default function LoginPage() {
                 <Input
                   label="Email Administrator"
                   type="email"
-                  placeholder="admin@kosan.com"
+                  placeholder="nama@domain.com"
                   error={errors.email?.message}
                   {...register('email')}
                 />
@@ -110,13 +110,6 @@ export default function LoginPage() {
                 Masuk ke Dashboard
                 <ArrowRight className="w-4 h-4 ml-1" />
               </Button>
-            </div>
-
-            <div className="mt-4 p-3 rounded-xl bg-emerald-50/60 border border-emerald-100 text-xs text-emerald-800 flex items-start gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-              <div>
-                <span className="font-semibold">Akses Terlindungi:</span> Masuk menggunakan kredensial bawaan admin (<code className="font-mono text-[11px] bg-emerald-100/70 px-1 py-0.5 rounded">admin@kosan.com</code> / <code className="font-mono text-[11px] bg-emerald-100/70 px-1 py-0.5 rounded">password123</code>).
-              </div>
             </div>
           </form>
         </Card>

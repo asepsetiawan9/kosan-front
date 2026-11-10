@@ -10,6 +10,8 @@ export async function POST(request: NextRequest) {
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
+        // Teruskan IP klien asli agar rate limiter backend tidak menganggap semua dari 127.0.0.1
+        'X-Forwarded-For': request.headers.get('x-forwarded-for') ?? '',
       },
       body: JSON.stringify(body),
     });

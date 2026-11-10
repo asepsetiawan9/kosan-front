@@ -2,13 +2,25 @@ export interface User {
   id: string;
   name: string;
   email: string;
-  phone?: string;
+  phone?: string | null;
   nik?: string;
   wa_number?: string | null;
   wa_opt_in?: boolean;
   role: 'admin' | 'penyewa';
+  is_active?: boolean;
   must_change_password: boolean;
+  active_tenancies_count?: number;
+  is_self?: boolean;
+  last_login_at?: string | null;
   created_at?: string;
+  updated_at?: string;
+}
+
+export interface UserSummary {
+  total: number;
+  admins: number;
+  tenants: number;
+  inactive: number;
 }
 
 
@@ -606,19 +618,75 @@ export interface BillingLog {
   admin_name: string;
 }
 
+export interface HeroStatItem {
+  value: string;
+  label: string;
+}
+
+export interface FeatureItem {
+  icon: string;
+  title: string;
+  desc: string;
+}
+
 export interface SiteSettings {
+  // Identitas & SEO
   site_name: string;
   site_tagline: string;
+  brand_subtitle?: string;
+  site_logo?: string;
+  meta_title?: string;
+  meta_description?: string;
+
+  // Hero Beranda
+  hero_badge?: string;
   hero_title: string;
+  hero_highlight?: string;
   hero_subtitle: string;
+  hero_image?: string;
+  hero_cta_primary?: string;
+  hero_cta_secondary?: string;
+  hero_stats?: HeroStatItem[];
+  hero_card_active?: boolean;
+  hero_card_label?: string;
+  hero_card_title?: string;
+  hero_card_desc?: string;
+  hero_card_price?: string;
+
+  // Section Beranda
+  properties_badge?: string;
+  properties_title?: string;
+  properties_subtitle?: string;
+  video_badge?: string;
+  video_title?: string;
+  video_subtitle?: string;
+  features_badge?: string;
+  features_title?: string;
+  features_subtitle?: string;
+  features?: FeatureItem[];
+  complaint_section_active?: boolean;
+  contact_badge?: string;
+  contact_title?: string;
+  contact_subtitle?: string;
+  contact_cta_label?: string;
+  property_assurances?: string[];
+
+  // Kontak & Media Sosial
   contact_phone: string;
   contact_whatsapp: string;
+  contact_wa_message?: string;
   contact_email: string;
   contact_address: string;
   social_tiktok: string;
   social_instagram: string;
+  social_facebook?: string;
+  social_youtube?: string;
+
+  // Banner Promo & Footer
   announcement_banner: string;
   announcement_active: boolean;
+  footer_description?: string;
+  footer_trust_text?: string;
   footer_copyright: string;
 }
 

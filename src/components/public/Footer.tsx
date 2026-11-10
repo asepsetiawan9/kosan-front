@@ -26,9 +26,17 @@ export const Footer: React.FC = () => {
           {/* Brand & Description */}
           <div className="md:col-span-2 space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl gradient-emerald-glow text-white flex items-center justify-center">
-                <Building2 className="w-5 h-5" />
-              </div>
+              {siteSettings?.site_logo ? (
+                <img
+                  src={siteSettings.site_logo}
+                  alt={siteSettings?.site_name || 'Logo'}
+                  className="w-9 h-9 rounded-xl object-cover border border-slate-700"
+                />
+              ) : (
+                <div className="w-9 h-9 rounded-xl gradient-emerald-glow text-white flex items-center justify-center">
+                  <Building2 className="w-5 h-5" />
+                </div>
+              )}
               <span className="text-xl font-bold text-white tracking-tight">
                 {siteSettings?.site_name || (
                   <>
@@ -38,7 +46,8 @@ export const Footer: React.FC = () => {
               </span>
             </div>
             <p className="text-sm text-slate-400 max-w-md leading-relaxed">
-              {siteSettings?.site_tagline ||
+              {siteSettings?.footer_description ||
+                siteSettings?.site_tagline ||
                 'Hunian kos dan kontrakan modern dengan fasilitas lengkap, lingkungan aman, serta sistem manajemen terintegrasi digital untuk kenyamanan terbaik Anda.'}
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -64,10 +73,32 @@ export const Footer: React.FC = () => {
                   <ExternalLink className="w-3 h-3 text-slate-400" />
                 </a>
               )}
+              {siteSettings?.social_facebook && (
+                <a
+                  href={siteSettings.social_facebook}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white border border-slate-700 transition"
+                >
+                  <span>📘 Facebook</span>
+                  <ExternalLink className="w-3 h-3 text-slate-400" />
+                </a>
+              )}
+              {siteSettings?.social_youtube && (
+                <a
+                  href={siteSettings.social_youtube}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white border border-slate-700 transition"
+                >
+                  <span>▶️ YouTube</span>
+                  <ExternalLink className="w-3 h-3 text-slate-400" />
+                </a>
+              )}
             </div>
             <div className="flex items-center gap-2 text-xs text-emerald-400 pt-1 font-medium">
               <ShieldCheck className="w-4 h-4" />
-              <span>Penyewaan Aman & Terverifikasi Langsung oleh Pemilik</span>
+              <span>{siteSettings?.footer_trust_text || 'Penyewaan Aman & Terverifikasi Langsung oleh Pemilik'}</span>
             </div>
           </div>
 

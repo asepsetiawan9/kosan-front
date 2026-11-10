@@ -34,8 +34,20 @@ export default function PublicPropertyDetailPage({
 
   const [property, setProperty] = useState<Property | null>(null);
   const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
+  const [propertyAssurances, setPropertyAssurances] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch('/api/proxy/public/site-settings')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json?.data?.property_assurances && Array.isArray(json.data.property_assurances)) {
+          setPropertyAssurances(json.data.property_assurances);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const fetchPropertyDetail = async () => {
@@ -93,7 +105,9 @@ export default function PublicPropertyDetailPage({
     );
   }
 
-  const allRooms = property.rooms || [];
+  const allRooms = (property.rooms || []).filter(
+    (room) => room.status !== 'terisi' && room.status !== 'maintenance'
+  );
 
   return (
     <div className="min-h-screen bg-slate-50/60 pb-20 pt-6 sm:pt-8">
@@ -303,18 +317,19 @@ export default function PublicPropertyDetailPage({
 
               {/* Security & Comfort Assurances */}
               <div className="pt-4 border-t border-slate-100 space-y-2">
-                <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                  <span>Survei lokasi langsung didampingi penjaga kos</span>
-                </div>
-                <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                  <span>Perjanjian sewa digital sah & transparan</span>
-                </div>
-                <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                  <span>Pembayaran aman dengan multi-metode</span>
-                </div>
+                {(propertyAssurances.length > 0
+                  ? propertyAssurances
+                  : [
+                      'Survei lokasi langsung didampingi penjaga kos',
+                      'Perjanjian sewa digital sah & transparan',
+                      'Pembayaran aman dengan multi-metode',
+                    ]
+                ).map((text, idx) => (
+                  <div key={idx} className="flex items-center gap-2 text-[11px] text-slate-500">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                    <span>{text}</span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>

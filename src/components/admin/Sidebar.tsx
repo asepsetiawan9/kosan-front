@@ -133,6 +133,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
       items: [
         {
           type: 'item',
+          href: '/dashboard/users',
+          label: 'Manajemen User',
+          icon: Users,
+        },
+        {
+          type: 'item',
           href: '/dashboard/web-settings',
           label: 'Portal Pengelola Web',
           icon: Globe,
