@@ -675,6 +675,11 @@ export interface SiteSettings {
   contact_phone: string;
   contact_whatsapp: string;
   contact_wa_message?: string;
+
+  // Rekening Pembayaran & Penagihan Default
+  billing_bank_name?: string;
+  billing_bank_account_number?: string;
+  billing_bank_account_holder?: string;
   contact_email: string;
   contact_address: string;
   social_tiktok: string;

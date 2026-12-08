@@ -37,6 +37,12 @@ export function VideoPlayer({
 }: VideoPlayerProps) {
   const youtubeId = extractYouTubeId(src);
 
+  // Semua hooks harus dipanggil di top-level sebelum conditional return (Rules of Hooks)
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [isPlaying, setIsPlaying] = useState(autoPlay);
+  const [isMuted, setIsMuted] = useState(muted);
+  const [hasError, setHasError] = useState(false);
+
   // Jika sumber video merupakan YouTube
   if (youtubeId) {
     const autoplayParam = autoPlay ? '1' : '0';
@@ -72,11 +78,6 @@ export function VideoPlayer({
   }
 
   // Fallback untuk file video HTML5 native (misal data lama)
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [isPlaying, setIsPlaying] = useState(autoPlay);
-  const [isMuted, setIsMuted] = useState(muted);
-  const [hasError, setHasError] = useState(false);
-
   const togglePlay = () => {
     if (!videoRef.current) return;
     if (isPlaying) {

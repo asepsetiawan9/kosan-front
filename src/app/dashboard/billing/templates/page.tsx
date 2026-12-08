@@ -19,6 +19,8 @@ import {
   Smartphone,
   Copy,
   AlertCircle,
+  Landmark,
+  Save,
 } from 'lucide-react';
 
 export default function BillingTemplatesPage() {
@@ -38,6 +40,14 @@ export default function BillingTemplatesPage() {
   // Preview state
   const [previewText, setPreviewText] = useState<string>('');
   const [isPreviewLoading, setIsPreviewLoading] = useState<boolean>(false);
+
+  // Default Bank Account state ({{no_rekening}})
+  const [bankName, setBankName] = useState<string>('BCA');
+  const [bankAccountNumber, setBankAccountNumber] = useState<string>('');
+  const [bankAccountHolder, setBankAccountHolder] = useState<string>('Pengelola Kos');
+  const [isSavingBank, setIsSavingBank] = useState<boolean>(false);
+  const [bankSavedMsg, setBankSavedMsg] = useState<string | null>(null);
+  const [bankErrorMsg, setBankErrorMsg] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -64,9 +74,52 @@ export default function BillingTemplatesPage() {
     }
   };
 
+  const loadBankSettings = async () => {
+    try {
+      const res = await apiRequest<{
+        data: {
+          billing_bank_name?: string;
+          billing_bank_account_number?: string;
+          billing_bank_account_holder?: string;
+        };
+      }>('admin/site-settings');
+      if (res.data) {
+        setBankName(res.data.billing_bank_name || 'BCA');
+        setBankAccountNumber(res.data.billing_bank_account_number || '');
+        setBankAccountHolder(res.data.billing_bank_account_holder || 'Pengelola Kos');
+      }
+    } catch (err) {
+      console.error('Failed to load bank settings', err);
+    }
+  };
+
   useEffect(() => {
     loadTemplates();
+    loadBankSettings();
   }, []);
+
+  const handleSaveBankSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSavingBank(true);
+    setBankSavedMsg(null);
+    setBankErrorMsg(null);
+    try {
+      await apiRequest('admin/site-settings', {
+        method: 'PUT',
+        body: JSON.stringify({
+          billing_bank_name: bankName.trim(),
+          billing_bank_account_number: bankAccountNumber.trim(),
+          billing_bank_account_holder: bankAccountHolder.trim(),
+        }),
+      });
+      setBankSavedMsg('Nomor rekening default berhasil disimpan.');
+      setTimeout(() => setBankSavedMsg(null), 4000);
+    } catch (err: unknown) {
+      setBankErrorMsg(err instanceof Error ? err.message : 'Gagal menyimpan nomor rekening.');
+    } finally {
+      setIsSavingBank(false);
+    }
+  };
 
   const openCreateModal = () => {
     setEditingTemplate(null);
@@ -213,6 +266,85 @@ export default function BillingTemplatesPage() {
           Buat Template Baru
         </Button>
       </div>
+
+      {/* Default Bank Account Card for {{no_rekening}} */}
+      <Card className="p-5 border border-slate-200/90 shadow-soft-card bg-white">
+        <form onSubmit={handleSaveBankSettings} className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-teal-50 text-teal-700">
+                <Landmark className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">
+                  Rekening Default Penagihan (<code className="text-emerald-700 font-mono">{'{{no_rekening}}'}</code>)
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Dipakai otomatis pada placeholder <code className="font-mono">{'{{no_rekening}}'}</code> dan transfer manual penghuni (kecuali kamar terhubung ke rekening Pemilik di Master Pemilik).
+                </p>
+              </div>
+            </div>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={isSavingBank}
+              className="text-xs bg-teal-600 hover:bg-teal-700 text-white font-semibold flex items-center gap-1.5 shrink-0"
+            >
+              <Save className="w-3.5 h-3.5" />
+              {isSavingBank ? 'Menyimpan...' : 'Simpan Rekening'}
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Nama Bank</label>
+              <input
+                type="text"
+                value={bankName}
+                onChange={(e) => setBankName(e.target.value)}
+                placeholder="Contoh: BCA / Mandiri / BRI"
+                maxLength={60}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Nomor Rekening</label>
+              <input
+                type="text"
+                value={bankAccountNumber}
+                onChange={(e) => setBankAccountNumber(e.target.value)}
+                placeholder="Contoh: 1234567890"
+                maxLength={60}
+                className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Atas Nama (Pemilik Rekening)</label>
+              <input
+                type="text"
+                value={bankAccountHolder}
+                onChange={(e) => setBankAccountHolder(e.target.value)}
+                placeholder="Contoh: PT Anugrah Group"
+                maxLength={100}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+              />
+            </div>
+          </div>
+
+          {bankSavedMsg && (
+            <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl">
+              <Check className="w-4 h-4 shrink-0" />
+              <span>{bankSavedMsg}</span>
+            </div>
+          )}
+          {bankErrorMsg && (
+            <div className="flex items-center gap-1.5 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{bankErrorMsg}</span>
+            </div>
+          )}
+        </form>
+      </Card>
 
       {/* Templates Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

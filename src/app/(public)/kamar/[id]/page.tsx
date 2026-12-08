@@ -22,6 +22,7 @@ export default function RoomDetailPage() {
   const roomId = params?.id as string;
 
   const [room, setRoom] = useState<Room | null>(null);
+  const [contactWhatsapp, setContactWhatsapp] = useState('6281234567890');
   const [isLoading, setIsLoading] = useState(true);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -47,6 +48,17 @@ export default function RoomDetailPage() {
     }
 
     loadRoom();
+
+    fetch('/api/proxy/public/site-settings')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        const wa = json?.data?.contact_whatsapp;
+        if (wa) {
+          const clean = String(wa).replace(/\D/g, '');
+          if (clean) setContactWhatsapp(clean);
+        }
+      })
+      .catch(() => {});
   }, [roomId]);
 
   if (isLoading) {
@@ -239,7 +251,7 @@ export default function RoomDetailPage() {
               </button>
 
               <a
-                href={`https://wa.me/6281234567890?text=Halo%20Pengelola,%20saya%20ingin%20bertanya%20tentang%20Kamar%20${encodeURIComponent(room.room_number)}`}
+                href={`https://wa.me/${contactWhatsapp}?text=Halo%20Pengelola,%20saya%20ingin%20bertanya%20tentang%20Kamar%20${encodeURIComponent(room.room_number)}`}
                 target="_blank"
                 rel="noreferrer"
                 className="w-full py-3 rounded-xl text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors flex items-center justify-center gap-2 cursor-pointer"

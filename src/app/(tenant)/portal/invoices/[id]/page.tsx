@@ -24,6 +24,18 @@ export default function TenantInvoiceDetailPage() {
     enabled: !!id,
   });
 
+  const { data: siteSettings } = useQuery<{ contact_whatsapp?: string }>({
+    queryKey: ['public-site-settings'],
+    queryFn: async () => {
+      const res = await fetch('/api/proxy/public/site-settings');
+      const json = await res.json();
+      return json?.data || {};
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const adminWa = (siteSettings?.contact_whatsapp || '6281234567890').replace(/\D/g, '') || '6281234567890';
+
   if (isLoading) {
     return <div className="p-12 text-center text-slate-400 text-sm">Memuat detail tagihan...</div>;
   }
@@ -131,7 +143,7 @@ export default function TenantInvoiceDetailPage() {
           {!isLunas && (
             <div className="flex items-center gap-2 shrink-0">
               <a
-                href={`https://wa.me/6281234567890?text=${encodeURIComponent(
+                href={`https://wa.me/${adminWa}?text=${encodeURIComponent(
                   `Halo Pengelola Kosan, saya ingin konfirmasi pembayaran sewa untuk tagihan ${invoice.invoice_number} (Periode ${invoice.period}) sebesar ${formatRupiah(remaining)}.`
                 )}`}
                 target="_blank"
