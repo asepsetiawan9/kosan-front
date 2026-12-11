@@ -25,14 +25,14 @@ export default function PaymentPromisesPage() {
   const [selectedStatus, setSelectedStatus] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [page, setPage] = useState<number>(1);
-  const perPage = 25;
+  const [perPage, setPerPage] = useState<number>(25);
   const [deletingPromise, setDeletingPromise] = useState<PaymentPromise | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const { data: promisesData, isLoading } = useQuery<{ data: PaymentPromise[]; meta?: PaginationMeta }>({
-    queryKey: ['payment-promises', selectedStatus, searchTerm, page],
+    queryKey: ['payment-promises', selectedStatus, searchTerm, page, perPage],
     queryFn: () => {
       const params = new URLSearchParams();
       params.append('page', String(page));
@@ -295,6 +295,11 @@ export default function PaymentPromisesPage() {
         displayedCount={promises.length}
         itemLabel="janji bayar"
         onPageChange={setPage}
+        perPage={perPage}
+        onPerPageChange={(nextPerPage) => {
+          setPerPage(nextPerPage);
+          setPage(1);
+        }}
       />
 
       <ConfirmDeleteModal

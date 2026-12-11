@@ -19,7 +19,7 @@ export default function InvoicesManagementPage() {
   const [selectedStatus, setSelectedStatus] = useState<string>('');
   const [selectedPeriod, setSelectedPeriod] = useState<string>('');
   const [page, setPage] = useState<number>(1);
-  const perPage = 25;
+  const [perPage, setPerPage] = useState<number>(25);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
@@ -33,7 +33,7 @@ export default function InvoicesManagementPage() {
 
   // Fetch Invoices
   const { data: invoicesData, isLoading } = useQuery<{ data: Invoice[]; meta?: PaginationMeta }>({
-    queryKey: ['invoices', selectedStatus, selectedPeriod, page],
+    queryKey: ['invoices', selectedStatus, selectedPeriod, page, perPage],
     queryFn: () => {
       const params = new URLSearchParams();
       params.append('page', String(page));
@@ -281,6 +281,11 @@ export default function InvoicesManagementPage() {
         displayedCount={invoices.length}
         itemLabel="tagihan"
         onPageChange={setPage}
+        perPage={perPage}
+        onPerPageChange={(nextPerPage) => {
+          setPerPage(nextPerPage);
+          setPage(1);
+        }}
       />
 
       {/* Modal Buat / Edit Tagihan Component */}

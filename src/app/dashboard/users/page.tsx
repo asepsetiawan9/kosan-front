@@ -35,7 +35,7 @@ export default function UserManagementPage() {
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [page, setPage] = useState<number>(1);
-  const perPage = 25;
+  const [perPage, setPerPage] = useState<number>(25);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -45,7 +45,7 @@ export default function UserManagementPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const queryKey = ['admin-users', searchTerm, roleFilter, statusFilter, page];
+  const queryKey = ['admin-users', searchTerm, roleFilter, statusFilter, page, perPage];
 
   const { data, isLoading } = useQuery<UsersApiResponse>({
     queryKey,
@@ -292,6 +292,11 @@ export default function UserManagementPage() {
         displayedCount={users.length}
         itemLabel="pengguna"
         onPageChange={setPage}
+        perPage={perPage}
+        onPerPageChange={(nextPerPage) => {
+          setPerPage(nextPerPage);
+          setPage(1);
+        }}
       />
 
       {/* Form Modal (Create / Edit) */}

@@ -13,6 +13,8 @@ const ownerSchema = z.object({
   name: z.string().min(2, 'Nama pemilik wajib diisi'),
   phone: z.string().optional().or(z.literal('')),
   email: z.string().email('Format email tidak valid').optional().or(z.literal('')),
+  npwp: z.string().optional().or(z.literal('')),
+  address: z.string().optional().or(z.literal('')),
   bank_name: z.string().optional().or(z.literal('')),
   bank_account_number: z.string().optional().or(z.literal('')),
   bank_account_holder: z.string().optional().or(z.literal('')),
@@ -48,6 +50,8 @@ export const OwnerFormModal: React.FC<OwnerFormModalProps> = ({
       name: '',
       phone: '',
       email: '',
+      npwp: '',
+      address: '',
       bank_name: '',
       bank_account_number: '',
       bank_account_holder: '',
@@ -62,6 +66,8 @@ export const OwnerFormModal: React.FC<OwnerFormModalProps> = ({
         name: editingOwner.name,
         phone: editingOwner.phone || '',
         email: editingOwner.email || '',
+        npwp: editingOwner.npwp || '',
+        address: editingOwner.address || '',
         bank_name: editingOwner.bank_name || '',
         bank_account_number: editingOwner.bank_account_number || '',
         bank_account_holder: editingOwner.bank_account_holder || '',
@@ -73,6 +79,8 @@ export const OwnerFormModal: React.FC<OwnerFormModalProps> = ({
         name: '',
         phone: '',
         email: '',
+        npwp: '',
+        address: '',
         bank_name: '',
         bank_account_number: '',
         bank_account_holder: '',
@@ -118,6 +126,23 @@ export const OwnerFormModal: React.FC<OwnerFormModalProps> = ({
             placeholder="pemilik@email.com"
             error={errors.email?.message}
             {...register('email')}
+          />
+        </div>
+
+        <Input
+          label="NPWP (Opsional)"
+          placeholder="Contoh: 12.345.678.9-012.000"
+          error={errors.npwp?.message}
+          {...register('npwp')}
+        />
+
+        <div>
+          <label className="text-xs font-semibold text-slate-700 mb-1.5 block">Alamat Lengkap</label>
+          <textarea
+            rows={2}
+            placeholder="Jl. Contoh No. 123, Kelurahan, Kecamatan, Kota..."
+            className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20"
+            {...register('address')}
           />
         </div>
 

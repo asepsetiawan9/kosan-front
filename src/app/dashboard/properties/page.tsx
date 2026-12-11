@@ -2,11 +2,12 @@
 
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, CheckCircle2, AlertCircle, X, Building2 } from 'lucide-react';
+import { Plus, Search, CheckCircle2, AlertCircle, X, Building2, Layers, Upload } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { PropertyTable } from '@/components/admin/PropertyTable';
 import { PropertyFormModal, PropertyFormValues } from '@/components/admin/PropertyFormModal';
+import { ImportDataModal } from '@/components/admin/ImportDataModal';
 import { ConfirmDeleteModal } from '@/components/admin/ConfirmDeleteModal';
 import { PaginationBar, PaginationMeta } from '@/components/ui/PaginationBar';
 import { apiRequest } from '@/lib/api';
@@ -16,8 +17,9 @@ export default function PropertiesManagementPage() {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
-  const perPage = 25;
+  const [perPage, setPerPage] = useState(25);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const [editingProperty, setEditingProperty] = useState<Property | null>(null);
   const [deletingProperty, setDeletingProperty] = useState<Property | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -26,7 +28,7 @@ export default function PropertiesManagementPage() {
 
   // Fetch Properties
   const { data: propertiesData, isLoading } = useQuery<{ data: Property[]; meta?: PaginationMeta }>({
-    queryKey: ['properties', searchTerm, page],
+    queryKey: ['properties', searchTerm, page, perPage],
     queryFn: () => {
       const params = new URLSearchParams();
       params.append('page', String(page));
@@ -37,6 +39,8 @@ export default function PropertiesManagementPage() {
   });
 
   const properties = propertiesData?.data || [];
+  const totalProperties = propertiesData?.meta?.total ?? properties.length;
+  const totalUnits = properties.reduce((acc, p) => acc + (p.total_rooms ?? 0), 0);
 
   // Mutations
   const createMutation = useMutation({
@@ -152,10 +156,41 @@ export default function PropertiesManagementPage() {
             Kelola lokasi gedung kosan, alamat Google Maps terintegrasi, dan data kontak pemilik properti
           </p>
         </div>
-        <Button onClick={openCreateModal} className="gradient-emerald-glow shadow-emerald-glow cursor-pointer">
-          <Plus className="w-4 h-4" />
-          Tambah Properti Baru
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={() => setIsImportOpen(true)} className="cursor-pointer">
+            <Upload className="w-4 h-4" />
+            Import Excel
+          </Button>
+          <Button onClick={openCreateModal} className="gradient-emerald-glow shadow-emerald-glow cursor-pointer">
+            <Plus className="w-4 h-4" />
+            Tambah Properti Baru
+          </Button>
+        </div>
+      </div>
+
+      {/* Ringkasan Total Properti */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div className="p-4 rounded-2xl border bg-white border-slate-200/90 shadow-soft-card">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-500">Total Jumlah Properti</span>
+            <div className="w-8 h-8 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
+              <Building2 className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-2xl font-black text-slate-900 mt-1">{totalProperties.toLocaleString('id-ID')}</p>
+          <p className="text-[11px] text-slate-400">Seluruh properti kosan terdaftar</p>
+        </div>
+
+        <div className="p-4 rounded-2xl border bg-white border-slate-200/90 shadow-soft-card">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-500">Total Kamar (Halaman Ini)</span>
+            <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+              <Layers className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-2xl font-black text-slate-900 mt-1">{totalUnits.toLocaleString('id-ID')}</p>
+          <p className="text-[11px] text-slate-400">Unit kamar pada properti yang tampil</p>
+        </div>
       </div>
 
       {/* Filter and Search Bar */}
@@ -188,6 +223,11 @@ export default function PropertiesManagementPage() {
         displayedCount={properties.length}
         itemLabel="properti"
         onPageChange={setPage}
+        perPage={perPage}
+        onPerPageChange={(nextPerPage) => {
+          setPerPage(nextPerPage);
+          setPage(1);
+        }}
       />
 
       {/* Modal Form Tambah / Edit Properti Component */}
@@ -216,6 +256,14 @@ export default function PropertiesManagementPage() {
         onConfirm={() => deletingProperty && deleteMutation.mutate(deletingProperty.id)}
         isDeleting={deleteMutation.isPending}
         errorMessage={deleteError}
+      />
+
+      <ImportDataModal
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        type="properties"
+        title="Import Data Properti"
+        onSuccess={() => queryClient.invalidateQueries({ queryKey: ['properties'] })}
       />
     </div>
   );

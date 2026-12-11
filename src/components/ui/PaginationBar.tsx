@@ -18,6 +18,9 @@ interface PaginationBarProps {
   displayedCount: number;
   itemLabel?: string;
   onPageChange?: (page: number) => void;
+  perPage?: number;
+  onPerPageChange?: (perPage: number) => void;
+  perPageOptions?: number[];
   className?: string;
 }
 
@@ -26,15 +29,18 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
   displayedCount,
   itemLabel = 'data',
   onPageChange,
+  perPage,
+  onPerPageChange,
+  perPageOptions = [10, 25, 50, 100],
   className = '',
 }) => {
   const total = meta?.total ?? displayedCount;
   const currentPage = meta?.current_page ?? 1;
-  const lastPage = meta?.last_page ?? 1;
-  const perPage = meta?.per_page ?? Math.max(displayedCount, 1);
+  const lastPage = Math.max(meta?.last_page ?? 1, 1);
+  const effectivePerPage = perPage ?? meta?.per_page ?? Math.max(displayedCount, 1);
 
   const from =
-    meta?.from ?? (total === 0 || displayedCount === 0 ? 0 : (currentPage - 1) * perPage + 1);
+    meta?.from ?? (total === 0 || displayedCount === 0 ? 0 : (currentPage - 1) * effectivePerPage + 1);
   const to =
     meta?.to ?? (total === 0 || displayedCount === 0 ? 0 : from + displayedCount - 1);
 
@@ -42,22 +48,42 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
     <div
       className={`flex flex-col sm:flex-row items-center justify-between gap-3 bg-white border border-slate-200/90 rounded-2xl px-4 py-3 shadow-soft-card ${className}`}
     >
-      <p className="text-xs text-slate-500">
-        {total === 0 ? (
-          <>
-            Menampilkan <span className="font-semibold text-slate-800">0</span> {itemLabel}
-          </>
-        ) : (
-          <>
-            Menampilkan <span className="font-semibold text-slate-800">{from}</span>–
-            <span className="font-semibold text-slate-800">{to}</span> dari{' '}
-            <span className="font-semibold text-slate-800">{total.toLocaleString('id-ID')}</span>{' '}
-            {itemLabel}
-          </>
-        )}
-      </p>
+      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+        <p>
+          {total === 0 ? (
+            <>
+              Menampilkan <span className="font-semibold text-slate-800">0</span> {itemLabel}
+            </>
+          ) : (
+            <>
+              Menampilkan <span className="font-semibold text-slate-800">{from}</span>–
+              <span className="font-semibold text-slate-800">{to}</span> dari{' '}
+              <span className="font-semibold text-slate-800">{total.toLocaleString('id-ID')}</span>{' '}
+              {itemLabel}
+            </>
+          )}
+        </p>
 
-      {lastPage > 1 && onPageChange && (
+        {onPerPageChange && (
+          <div className="flex items-center gap-1.5">
+            <span>Tampilkan:</span>
+            <select
+              value={effectivePerPage}
+              onChange={(e) => onPerPageChange(Number(e.target.value))}
+              className="px-2 py-1 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-teal-600 cursor-pointer"
+              aria-label="Tampilkan jumlah per halaman"
+            >
+              {perPageOptions.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
+
+      {onPageChange && (
         <div className="flex items-center gap-2">
           <Button
             type="button"
@@ -65,7 +91,7 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
             variant="outline"
             disabled={currentPage <= 1}
             onClick={() => onPageChange(Math.max(1, currentPage - 1))}
-            className="text-xs flex items-center gap-1"
+            className="text-xs flex items-center gap-1 cursor-pointer"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
             Sebelumnya
@@ -79,7 +105,7 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
             variant="outline"
             disabled={currentPage >= lastPage}
             onClick={() => onPageChange(Math.min(lastPage, currentPage + 1))}
-            className="text-xs flex items-center gap-1"
+            className="text-xs flex items-center gap-1 cursor-pointer"
           >
             Berikutnya
             <ChevronRight className="w-3.5 h-3.5" />

@@ -66,6 +66,16 @@ async function handleProxy(request: NextRequest, pathArray: string[], method: st
       body,
     });
 
+    const resContentType = res.headers.get('content-type') || '';
+    if (!resContentType.includes('application/json') && res.ok) {
+      const buffer = await res.arrayBuffer();
+      const outHeaders = new Headers();
+      if (resContentType) outHeaders.set('Content-Type', resContentType);
+      const disposition = res.headers.get('content-disposition');
+      if (disposition) outHeaders.set('Content-Disposition', disposition);
+      return new NextResponse(buffer, { status: res.status, headers: outHeaders });
+    }
+
     const data = await res.json().catch(() => ({}));
     const response = NextResponse.json(data, { status: res.status });
 

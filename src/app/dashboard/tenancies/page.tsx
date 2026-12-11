@@ -2,11 +2,12 @@
 
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, CheckCircle2, AlertCircle, X } from 'lucide-react';
+import { Plus, Search, CheckCircle2, AlertCircle, X, Upload } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { TenancyTable } from '@/components/admin/TenancyTable';
 import { TenancyFormModal, TenancyFormValues } from '@/components/admin/TenancyFormModal';
+import { ImportDataModal } from '@/components/admin/ImportDataModal';
 import { CheckoutModal, CheckoutFormValues } from '@/components/admin/CheckoutModal';
 import { TenantDocumentsDrawer } from '@/components/admin/TenantDocumentsDrawer';
 import { ConfirmDeleteModal } from '@/components/admin/ConfirmDeleteModal';
@@ -19,9 +20,10 @@ export default function TenanciesManagementPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<string>('');
   const [page, setPage] = useState(1);
-  const perPage = 25;
+  const [perPage, setPerPage] = useState(25);
 
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [selectedTenancy, setSelectedTenancy] = useState<Tenancy | null>(null);
   const [deletingTenancy, setDeletingTenancy] = useState<Tenancy | null>(null);
@@ -32,11 +34,12 @@ export default function TenanciesManagementPage() {
   }>({ isOpen: false, tenancy: null });
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Fetch Tenancies
   const { data: tenanciesData, isLoading } = useQuery<{ data: Tenancy[]; meta?: PaginationMeta }>({
-    queryKey: ['tenancies', selectedStatus, searchTerm, page],
+    queryKey: ['tenancies', selectedStatus, searchTerm, page, perPage],
     queryFn: () => {
       const params = new URLSearchParams();
       params.append('page', String(page));
@@ -58,11 +61,39 @@ export default function TenanciesManagementPage() {
 
   // Mutations
   const registerMutation = useMutation({
-    mutationFn: (data: TenancyFormValues) =>
-      apiRequest('admin/tenancies', {
+    mutationFn: (data: TenancyFormValues) => {
+      if (data.documentFile) {
+        const formData = new FormData();
+        formData.append('room_id', data.room_id);
+        formData.append('tenant_name', data.tenant_name);
+        formData.append('tenant_phone', data.tenant_phone);
+        if (data.tenant_email) formData.append('tenant_email', data.tenant_email);
+        if (data.tenant_nik) formData.append('tenant_nik', data.tenant_nik);
+        if (data.tenant_birth_date) formData.append('tenant_birth_date', data.tenant_birth_date);
+        if (data.tenant_address) formData.append('tenant_address', data.tenant_address);
+        if (data.tenant_occupation) formData.append('tenant_occupation', data.tenant_occupation);
+        if (data.tenant_workplace) formData.append('tenant_workplace', data.tenant_workplace);
+        if (data.document_type) formData.append('document_type', data.document_type);
+        formData.append('document', data.documentFile);
+        formData.append('start_date', data.start_date);
+        formData.append('billing_due_day', String(data.billing_due_day));
+        formData.append('deposit_amount', String(data.deposit_amount ?? 0));
+        formData.append('create_first_invoice', data.create_first_invoice ? '1' : '0');
+        return apiRequest('admin/tenancies', {
+          method: 'POST',
+          body: formData,
+        });
+      }
+
+      const { documentFile, ...cleanData } = data;
+      return apiRequest('admin/tenancies', {
         method: 'POST',
-        body: JSON.stringify(data),
-      }),
+        body: JSON.stringify({
+          ...cleanData,
+          deposit_amount: cleanData.deposit_amount ?? 0,
+        }),
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tenancies'] });
       queryClient.invalidateQueries({ queryKey: ['rooms'] });
@@ -87,10 +118,11 @@ export default function TenanciesManagementPage() {
       queryClient.invalidateQueries({ queryKey: ['available-rooms'] });
       setIsCheckoutOpen(false);
       setSelectedTenancy(null);
+      setCheckoutError(null);
       setSuccessMessage('Checkout berhasil diproses. Status kamar telah diperbarui.');
     },
     onError: (err: unknown) => {
-      setErrorMessage(err instanceof Error ? err.message : 'Gagal melakukan checkout.');
+      setCheckoutError(err instanceof Error ? err.message : 'Gagal melakukan checkout.');
     },
   });
 
@@ -117,7 +149,7 @@ export default function TenanciesManagementPage() {
 
   const openCheckoutModal = (tenancy: Tenancy) => {
     setSelectedTenancy(tenancy);
-    setErrorMessage(null);
+    setCheckoutError(null);
     setIsCheckoutOpen(true);
   };
 
@@ -127,7 +159,7 @@ export default function TenanciesManagementPage() {
   };
 
   const onCheckout = async (values: CheckoutFormValues) => {
-    setErrorMessage(null);
+    setCheckoutError(null);
     await checkoutMutation.mutateAsync(values);
   };
 
@@ -164,10 +196,16 @@ export default function TenanciesManagementPage() {
           <h2 className="text-xl font-bold text-slate-900">Penyewa & Riwayat Sewa</h2>
           <p className="text-xs text-slate-500 mt-0.5">Registrasi penyewa baru, pantau jatuh tempo bulanan, dan proses checkout</p>
         </div>
-        <Button onClick={openRegisterModal} className="gradient-emerald-glow shadow-emerald-glow cursor-pointer">
-          <Plus className="w-4 h-4" />
-          Daftarkan Penyewa Baru
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={() => setIsImportOpen(true)} className="cursor-pointer">
+            <Upload className="w-4 h-4" />
+            Import Excel
+          </Button>
+          <Button onClick={openRegisterModal} className="gradient-emerald-glow shadow-emerald-glow cursor-pointer">
+            <Plus className="w-4 h-4" />
+            Daftarkan Penyewa Baru
+          </Button>
+        </div>
       </div>
 
       {/* Search & Filter */}
@@ -220,6 +258,11 @@ export default function TenanciesManagementPage() {
         displayedCount={tenancies.length}
         itemLabel="penyewa"
         onPageChange={setPage}
+        perPage={perPage}
+        onPerPageChange={(nextPerPage) => {
+          setPerPage(nextPerPage);
+          setPage(1);
+        }}
       />
 
       {/* Modal Registrasi Penyewa Component */}
@@ -234,10 +277,13 @@ export default function TenanciesManagementPage() {
       {/* Modal Prosedur Checkout Component */}
       <CheckoutModal
         isOpen={isCheckoutOpen}
-        onClose={() => setIsCheckoutOpen(false)}
+        onClose={() => {
+          setIsCheckoutOpen(false);
+          setCheckoutError(null);
+        }}
         selectedTenancy={selectedTenancy}
         onSubmit={onCheckout}
-        errorMessage={errorMessage}
+        errorMessage={checkoutError}
       />
 
       <ConfirmDeleteModal
@@ -269,6 +315,18 @@ export default function TenanciesManagementPage() {
           tenantEmail={selectedTenantDocs.tenancy.tenant_email}
         />
       )}
+
+      <ImportDataModal
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        type="tenancies"
+        title="Import Data Penyewa & Sewa"
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ['tenancies'] });
+          queryClient.invalidateQueries({ queryKey: ['rooms'] });
+          queryClient.invalidateQueries({ queryKey: ['available-rooms'] });
+        }}
+      />
     </div>
   );
 }

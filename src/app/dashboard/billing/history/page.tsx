@@ -60,14 +60,15 @@ export default function BillingHistoryPage() {
   const [logs, setLogs] = useState<BillingLogItem[]>([]);
   const [pagination, setPagination] = useState<PaginationData | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const [perPage, setPerPage] = useState<number>(25);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedLog, setSelectedLog] = useState<BillingLogItem | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
 
-  const loadHistory = async (page: number = 1) => {
+  const loadHistory = async (page: number = 1, nextPerPage: number = perPage) => {
     setIsLoading(true);
     try {
-      const res = await apiRequest<PaginationData>(`admin/billing/history?page=${page}`);
+      const res = await apiRequest<PaginationData>(`admin/billing/history?page=${page}&per_page=${nextPerPage}`);
       setLogs(res.data);
       setPagination(res);
       setCurrentPage(res.current_page);
@@ -237,7 +238,12 @@ export default function BillingHistoryPage() {
             meta={pagination}
             displayedCount={logs.length}
             itemLabel="riwayat penagihan"
-            onPageChange={(p) => loadHistory(p)}
+            onPageChange={(p) => loadHistory(p, perPage)}
+            perPage={perPage}
+            onPerPageChange={(nextPerPage) => {
+              setPerPage(nextPerPage);
+              loadHistory(1, nextPerPage);
+            }}
             className="rounded-none border-0 border-t border-slate-100 shadow-none"
           />
         )}

@@ -25,7 +25,7 @@ export default function AdminComplaintsPage() {
   const [search, setSearch] = useState<string>('');
   const [tenantPage, setTenantPage] = useState<number>(1);
   const [publicPage, setPublicPage] = useState<number>(1);
-  const perPage = 25;
+  const [perPage, setPerPage] = useState<number>(25);
 
   // Selected complaint for response modal
   const [selectedComplaint, setSelectedComplaint] = useState<Complaint | null>(null);
@@ -38,7 +38,7 @@ export default function AdminComplaintsPage() {
 
   // Fetch Tenant complaints
   const { data: tenantData, isLoading: isLoadingTenant } = useQuery<{ data: Complaint[]; meta: PaginationMeta }>({
-    queryKey: ['admin-complaints', statusFilter, categoryFilter, search, tenantPage],
+    queryKey: ['admin-complaints', statusFilter, categoryFilter, search, tenantPage, perPage],
     queryFn: async () => {
       const params = new URLSearchParams();
       params.append('page', String(tenantPage));
@@ -56,7 +56,7 @@ export default function AdminComplaintsPage() {
 
   // Fetch Public complaints
   const { data: publicData, isLoading: isLoadingPublic } = useQuery<{ data: PublicComplaint[]; meta: PaginationMeta }>({
-    queryKey: ['admin-public-complaints', statusFilter, categoryFilter, search, publicPage],
+    queryKey: ['admin-public-complaints', statusFilter, categoryFilter, search, publicPage, perPage],
     queryFn: async () => {
       const params = new URLSearchParams();
       params.append('page', String(publicPage));
@@ -358,6 +358,12 @@ export default function AdminComplaintsPage() {
           displayedCount={tenantComplaints.length}
           itemLabel="aduan penghuni"
           onPageChange={setTenantPage}
+          perPage={perPage}
+          onPerPageChange={(nextPerPage) => {
+            setPerPage(nextPerPage);
+            setTenantPage(1);
+            setPublicPage(1);
+          }}
         />
       )}
 
@@ -479,6 +485,12 @@ export default function AdminComplaintsPage() {
           displayedCount={publicComplaints.length}
           itemLabel="aduan publik"
           onPageChange={setPublicPage}
+          perPage={perPage}
+          onPerPageChange={(nextPerPage) => {
+            setPerPage(nextPerPage);
+            setTenantPage(1);
+            setPublicPage(1);
+          }}
         />
       )}
 

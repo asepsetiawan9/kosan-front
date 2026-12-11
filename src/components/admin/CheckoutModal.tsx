@@ -13,7 +13,10 @@ import { formatRupiah } from '@/lib/api';
 
 export const checkoutSchema = z.object({
   checkout_date: z.string().min(1, 'Tanggal checkout wajib diisi'),
-  deposit_deduction: z.number().min(0, 'Potongan tidak boleh negatif'),
+  deposit_deduction: z.preprocess(
+    (val) => (val === '' || val === null || val === undefined || Number.isNaN(Number(val)) ? 0 : Number(val)),
+    z.number().min(0, 'Potongan tidak boleh negatif')
+  ),
   deduction_reason: z.string().optional(),
   next_room_status: z.enum(['kosong', 'maintenance']),
 });
@@ -42,7 +45,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     reset,
     formState: { errors, isSubmitting },
   } = useForm<CheckoutFormValues>({
-    resolver: zodResolver(checkoutSchema),
+    resolver: zodResolver(checkoutSchema) as any,
     defaultValues: {
       checkout_date: new Date().toISOString().split('T')[0],
       deposit_deduction: 0,
@@ -62,10 +65,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     }
   }, [isOpen, reset]);
 
-  const currentDeduction = watch('deposit_deduction') || 0;
-  const depositRefund = selectedTenancy
-    ? Math.max(0, selectedTenancy.deposit_amount - currentDeduction)
-    : 0;
+  const currentDeduction = Number(watch('deposit_deduction') || 0);
+  const depositAmount = Number(selectedTenancy?.deposit_amount || 0);
+  const depositRefund = Math.max(0, depositAmount - currentDeduction);
 
   return (
     <Modal
@@ -109,9 +111,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         <Input
           label="Potongan Uang Jaminan / Kerusakan (Rp)"
           type="number"
+          min={0}
           placeholder="0"
           error={errors.deposit_deduction?.message}
-          {...register('deposit_deduction', { valueAsNumber: true })}
+          {...register('deposit_deduction', {
+            setValueAs: (v) => (v === '' || v === null || v === undefined ? 0 : Number(v)),
+          })}
         />
 
         <div>

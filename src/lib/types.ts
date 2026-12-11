@@ -92,6 +92,8 @@ export interface Owner {
   name: string;
   phone?: string | null;
   email?: string | null;
+  npwp?: string | null;
+  address?: string | null;
   bank_name?: string | null;
   bank_account_number?: string | null;
   bank_account_holder?: string | null;
@@ -146,6 +148,14 @@ export interface Tenancy {
   tenant_name: string;
   tenant_phone: string;
   tenant_email?: string;
+  tenant_nik?: string | null;
+  tenant_birth_date?: string | null;
+  tenant_address?: string | null;
+  tenant_occupation?: string | null;
+  tenant_workplace?: string | null;
+  document_type?: string | null;
+  document_original_name?: string | null;
+  document_url?: string | null;
   start_date: string;
   end_date?: string;
   billing_due_day: number;

@@ -22,7 +22,7 @@ export default function AdminBookingsPage() {
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [page, setPage] = useState<number>(1);
-  const perPage = 25;
+  const [perPage, setPerPage] = useState<number>(25);
 
   // Selected Booking for Detail / Modals
   const [detailBooking, setDetailBooking] = useState<Booking | null>(null);
@@ -39,7 +39,7 @@ export default function AdminBookingsPage() {
 
   // Fetch Bookings
   const { data: bookingsData, isLoading, error } = useQuery<{ data: Booking[]; meta?: PaginationMeta }>({
-    queryKey: ['admin-bookings', selectedStatus, searchQuery, page],
+    queryKey: ['admin-bookings', selectedStatus, searchQuery, page, perPage],
     queryFn: async () => {
       const params = new URLSearchParams();
       params.append('page', String(page));
@@ -250,6 +250,11 @@ export default function AdminBookingsPage() {
         displayedCount={bookings.length}
         itemLabel="booking"
         onPageChange={setPage}
+        perPage={perPage}
+        onPerPageChange={(nextPerPage) => {
+          setPerPage(nextPerPage);
+          setPage(1);
+        }}
       />
 
       {/* Booking Detail Drawer Component */}

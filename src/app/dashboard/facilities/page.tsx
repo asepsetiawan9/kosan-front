@@ -34,6 +34,8 @@ type FacilityFormValues = z.infer<typeof facilitySchema>;
 export default function FacilitiesManagementPage() {
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(25);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -43,6 +45,7 @@ export default function FacilitiesManagementPage() {
   });
 
   const facilities = facilitiesData?.data || [];
+  const paginatedFacilities = facilities.slice((page - 1) * perPage, page * perPage);
 
   const {
     register,
@@ -159,7 +162,7 @@ export default function FacilitiesManagementPage() {
           umum: 'Fasilitas Umum & Gedung',
         }[category];
 
-        const filtered = facilities.filter((f) => f.category === category);
+        const filtered = paginatedFacilities.filter((f) => f.category === category);
 
         return (
           <div key={category} className="space-y-3">
@@ -198,11 +201,23 @@ export default function FacilitiesManagementPage() {
         );
       })}
 
-      {/* Total Facilities Count */}
+      {/* Total Facilities Count & Pagination */}
       {!isLoading && (
         <PaginationBar
-          displayedCount={facilities.length}
+          meta={{
+            current_page: page,
+            last_page: Math.max(1, Math.ceil(facilities.length / perPage)),
+            per_page: perPage,
+            total: facilities.length,
+          }}
+          displayedCount={paginatedFacilities.length}
           itemLabel="fasilitas"
+          onPageChange={setPage}
+          perPage={perPage}
+          onPerPageChange={(nextPerPage) => {
+            setPerPage(nextPerPage);
+            setPage(1);
+          }}
         />
       )}
 

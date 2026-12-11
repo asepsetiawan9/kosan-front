@@ -2,12 +2,13 @@
 
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, CheckCircle2, AlertCircle, X, DoorClosed, DoorOpen, Users, Wrench } from 'lucide-react';
+import { Plus, Search, CheckCircle2, AlertCircle, X, DoorClosed, DoorOpen, Users, Wrench, Upload } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { PaginationBar } from '@/components/ui/PaginationBar';
 import { RoomTable } from '@/components/admin/RoomTable';
 import { RoomFormModal, RoomFormValues } from '@/components/admin/RoomFormModal';
+import { ImportDataModal } from '@/components/admin/ImportDataModal';
 import { DeleteRoomModal } from '@/components/admin/DeleteRoomModal';
 import { apiRequest } from '@/lib/api';
 import { Room, Facility, Property, Owner } from '@/lib/types';
@@ -40,9 +41,10 @@ export default function RoomsManagementPage() {
   const [selectedStatus, setSelectedStatus] = useState<string>('');
   const [selectedType, setSelectedType] = useState<string>('');
   const [page, setPage] = useState<number>(1);
-  const perPage = 50;
+  const [perPage, setPerPage] = useState<number>(25);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
   const [deletingRoom, setDeletingRoom] = useState<Room | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -63,7 +65,7 @@ export default function RoomsManagementPage() {
 
   // Fetch Filtered Rooms + Accurate SQL Summary & Pagination Meta
   const { data: roomsData, isLoading } = useQuery<RoomsPaginatedResponse>({
-    queryKey: ['rooms', selectedProperty, selectedOwner, selectedStatus, selectedType, searchTerm, page],
+    queryKey: ['rooms', selectedProperty, selectedOwner, selectedStatus, selectedType, searchTerm, page, perPage],
     queryFn: () => {
       const params = new URLSearchParams();
       params.append('page', String(page));
@@ -279,10 +281,16 @@ export default function RoomsManagementPage() {
             Kelola status ketersediaan unit (Terisi / Kosong), pemilik kamar, fasilitas, dan tarif bulanan
           </p>
         </div>
-        <Button onClick={openCreateModal} className="gradient-emerald-glow shadow-emerald-glow cursor-pointer">
-          <Plus className="w-4 h-4" />
-          Tambah Kamar Baru
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={() => setIsImportOpen(true)} className="cursor-pointer">
+            <Upload className="w-4 h-4" />
+            Import Excel
+          </Button>
+          <Button onClick={openCreateModal} className="gradient-emerald-glow shadow-emerald-glow cursor-pointer">
+            <Plus className="w-4 h-4" />
+            Tambah Kamar Baru
+          </Button>
+        </div>
       </div>
 
       {/* Ringkasan Status Kamar (Terisi / Kosong / Maintenance) */}
@@ -461,6 +469,11 @@ export default function RoomsManagementPage() {
         displayedCount={rooms.length}
         itemLabel="kamar"
         onPageChange={setPage}
+        perPage={perPage}
+        onPerPageChange={(nextPerPage) => {
+          setPerPage(nextPerPage);
+          setPage(1);
+        }}
       />
 
       {/* Modal Form Tambah / Edit Kamar Component */}
@@ -486,6 +499,18 @@ export default function RoomsManagementPage() {
         onConfirmDelete={handleConfirmDelete}
         isDeleting={deleteMutation.isPending}
         errorMessage={deleteError}
+      />
+
+      <ImportDataModal
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        type="rooms"
+        title="Import Data Kamar"
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ['rooms'] });
+          queryClient.invalidateQueries({ queryKey: ['owners'] });
+          queryClient.invalidateQueries({ queryKey: ['properties'] });
+        }}
       />
     </div>
   );

@@ -26,6 +26,8 @@ import {
 
 export default function BillingTemplatesPage() {
   const [templates, setTemplates] = useState<BillingTemplate[]>([]);
+  const [page, setPage] = useState<number>(1);
+  const [perPage, setPerPage] = useState<number>(25);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingTemplate, setEditingTemplate] = useState<BillingTemplate | null>(null);
@@ -373,7 +375,9 @@ export default function BillingTemplatesPage() {
             </p>
           </div>
         ) : (
-          templates.map((tpl) => (
+          templates
+            .slice((page - 1) * perPage, page * perPage)
+            .map((tpl) => (
             <Card
               key={tpl.id}
               className="p-5 flex flex-col justify-between border border-slate-200/90 hover:border-slate-300 transition-all shadow-soft-card"
@@ -424,6 +428,25 @@ export default function BillingTemplatesPage() {
           ))
         )}
       </div>
+
+      {!isLoading && (
+        <PaginationBar
+          meta={{
+            current_page: page,
+            last_page: Math.max(1, Math.ceil(templates.length / perPage)),
+            per_page: perPage,
+            total: templates.length,
+          }}
+          displayedCount={templates.slice((page - 1) * perPage, page * perPage).length}
+          itemLabel="template pesan"
+          onPageChange={setPage}
+          perPage={perPage}
+          onPerPageChange={(nextPerPage) => {
+            setPerPage(nextPerPage);
+            setPage(1);
+          }}
+        />
+      )}
 
       {/* Editor Modal */}
       <Modal

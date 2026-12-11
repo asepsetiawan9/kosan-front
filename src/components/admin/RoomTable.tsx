@@ -58,9 +58,9 @@ export const RoomTable: React.FC<RoomTableProps> = ({
 
   return (
     <Card className="p-0 overflow-hidden">
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto max-h-[60vh] overflow-y-auto">
         <table className="w-full text-left text-sm text-slate-600">
-          <thead className="bg-slate-50/80 border-b border-slate-200 text-xs font-bold text-slate-700 uppercase tracking-wider">
+          <thead className="bg-slate-50/95 backdrop-blur-xs sticky top-0 z-10 border-b border-slate-200 text-xs font-bold text-slate-700 uppercase tracking-wider">
             <tr>
               <th className="py-3.5 px-4 md:px-6">Kamar & Foto</th>
               <th className="py-3.5 px-4">Status & Penghuni</th>

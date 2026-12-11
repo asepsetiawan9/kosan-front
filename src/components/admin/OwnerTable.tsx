@@ -20,13 +20,13 @@ export const OwnerTable: React.FC<OwnerTableProps> = ({
 }) => {
   return (
     <Card className="p-0 overflow-hidden">
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto max-h-[60vh] overflow-y-auto">
         <table className="w-full text-left text-sm text-slate-600">
-          <thead className="bg-slate-50/80 border-b border-slate-200 text-xs font-bold text-slate-700 uppercase tracking-wider">
+          <thead className="bg-slate-50/95 backdrop-blur-xs sticky top-0 z-10 border-b border-slate-200 text-xs font-bold text-slate-700 uppercase tracking-wider">
             <tr>
               <th className="py-3.5 px-4 md:px-6">Nama Pemilik</th>
-              <th className="py-3.5 px-4">Kontak</th>
-              <th className="py-3.5 px-4">Rekening Bank</th>
+              <th className="py-3.5 px-4">Kontak & Alamat</th>
+              <th className="py-3.5 px-4">NPWP & Rekening Bank</th>
               <th className="py-3.5 px-4 text-center">Kepemilikan Kamar</th>
               <th className="py-3.5 px-4">Status</th>
               <th className="py-3.5 px-4 md:px-6 text-right">Aksi</th>
@@ -81,28 +81,40 @@ export const OwnerTable: React.FC<OwnerTableProps> = ({
                           <span>{owner.email}</span>
                         </div>
                       )}
+                      {owner.address && (
+                        <p className="text-[11px] text-slate-500 max-w-xs line-clamp-2" title={owner.address}>
+                          {owner.address}
+                        </p>
+                      )}
                     </div>
                   </td>
 
                   <td className="py-3.5 px-4">
-                    {owner.bank_name || owner.bank_account_number ? (
-                      <div className="text-xs">
-                        <div className="font-semibold text-slate-800 flex items-center gap-1.5">
-                          <Landmark className="w-3.5 h-3.5 text-teal-600" />
-                          <span>{owner.bank_name || 'Bank'}</span>
+                    <div className="space-y-1 text-xs">
+                      {owner.npwp && (
+                        <div className="text-[11px] font-mono font-semibold text-teal-800 bg-teal-50 border border-teal-200/60 px-2 py-0.5 rounded-md inline-block">
+                          NPWP: {owner.npwp}
                         </div>
-                        <p className="font-mono text-slate-600 mt-0.5">
-                          {owner.bank_account_number || '-'}
-                        </p>
-                        {owner.bank_account_holder && (
-                          <p className="text-[11px] text-slate-400">
-                            a.n. {owner.bank_account_holder}
+                      )}
+                      {owner.bank_name || owner.bank_account_number ? (
+                        <div>
+                          <div className="font-semibold text-slate-800 flex items-center gap-1.5">
+                            <Landmark className="w-3.5 h-3.5 text-teal-600" />
+                            <span>{owner.bank_name || 'Bank'}</span>
+                          </div>
+                          <p className="font-mono text-slate-600 mt-0.5">
+                            {owner.bank_account_number || '-'}
                           </p>
-                        )}
-                      </div>
-                    ) : (
-                      <span className="text-xs text-slate-400 italic">Belum diatur</span>
-                    )}
+                          {owner.bank_account_holder && (
+                            <p className="text-[11px] text-slate-400">
+                              a.n. {owner.bank_account_holder}
+                            </p>
+                          )}
+                        </div>
+                      ) : !owner.npwp ? (
+                        <span className="text-xs text-slate-400 italic">Belum diatur</span>
+                      ) : null}
+                    </div>
                   </td>
 
                   <td className="py-3.5 px-4 text-center">

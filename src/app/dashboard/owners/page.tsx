@@ -2,11 +2,12 @@
 
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, CheckCircle2, AlertCircle, X, UserCheck } from 'lucide-react';
+import { Plus, Search, CheckCircle2, AlertCircle, X, UserCheck, Users, Upload } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { OwnerTable } from '@/components/admin/OwnerTable';
 import { OwnerFormModal, OwnerFormValues } from '@/components/admin/OwnerFormModal';
+import { ImportDataModal } from '@/components/admin/ImportDataModal';
 import { ConfirmDeleteModal } from '@/components/admin/ConfirmDeleteModal';
 import { PaginationBar, PaginationMeta } from '@/components/ui/PaginationBar';
 import { apiRequest } from '@/lib/api';
@@ -16,8 +17,9 @@ export default function OwnersManagementPage() {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
-  const perPage = 25;
+  const [perPage, setPerPage] = useState(25);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const [editingOwner, setEditingOwner] = useState<Owner | null>(null);
   const [deletingOwner, setDeletingOwner] = useState<Owner | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -25,7 +27,7 @@ export default function OwnersManagementPage() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const { data: ownersData, isLoading } = useQuery<{ data: Owner[]; meta?: PaginationMeta }>({
-    queryKey: ['owners', searchTerm, page],
+    queryKey: ['owners', searchTerm, page, perPage],
     queryFn: () => {
       const params = new URLSearchParams();
       params.append('page', String(page));
@@ -36,6 +38,8 @@ export default function OwnersManagementPage() {
   });
 
   const owners = ownersData?.data || [];
+  const totalOwners = ownersData?.meta?.total ?? owners.length;
+  const activeOwnersOnPage = owners.filter((o) => o.is_active).length;
 
   const createMutation = useMutation({
     mutationFn: (data: OwnerFormValues) =>
@@ -148,10 +152,40 @@ export default function OwnersManagementPage() {
             Kelola data pemilik kamar untuk pemetaan unit dan pelaporan keuangan per pemilik
           </p>
         </div>
-        <Button onClick={openCreateModal} className="gradient-emerald-glow shadow-emerald-glow cursor-pointer">
-          <Plus className="w-4 h-4" />
-          Tambah Pemilik Baru
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={() => setIsImportOpen(true)} className="cursor-pointer">
+            <Upload className="w-4 h-4" />
+            Import Excel
+          </Button>
+          <Button onClick={openCreateModal} className="gradient-emerald-glow shadow-emerald-glow cursor-pointer">
+            <Plus className="w-4 h-4" />
+            Tambah Pemilik Baru
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div className="p-4 rounded-2xl border bg-white border-slate-200/90 shadow-soft-card">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-500">Total Jumlah Pemilik</span>
+            <div className="w-8 h-8 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
+              <Users className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-2xl font-black text-slate-900 mt-1">{totalOwners.toLocaleString('id-ID')}</p>
+          <p className="text-[11px] text-slate-400">Seluruh pemilik kamar terdaftar</p>
+        </div>
+
+        <div className="p-4 rounded-2xl border bg-white border-slate-200/90 shadow-soft-card">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-500">Pemilik Aktif (Halaman Ini)</span>
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+              <UserCheck className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-2xl font-black text-emerald-700 mt-1">{activeOwnersOnPage.toLocaleString('id-ID')}</p>
+          <p className="text-[11px] text-slate-400">Dari {owners.length} pemilik yang tampil</p>
+        </div>
       </div>
 
       <Card className="p-4">
@@ -185,6 +219,11 @@ export default function OwnersManagementPage() {
         displayedCount={owners.length}
         itemLabel="pemilik"
         onPageChange={setPage}
+        perPage={perPage}
+        onPerPageChange={(nextPerPage) => {
+          setPerPage(nextPerPage);
+          setPage(1);
+        }}
       />
 
       <OwnerFormModal
@@ -212,6 +251,14 @@ export default function OwnersManagementPage() {
         onConfirm={() => deletingOwner && deleteMutation.mutate(deletingOwner.id)}
         isDeleting={deleteMutation.isPending}
         errorMessage={deleteError}
+      />
+
+      <ImportDataModal
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        type="owners"
+        title="Import Data Pemilik"
+        onSuccess={() => queryClient.invalidateQueries({ queryKey: ['owners'] })}
       />
     </div>
   );
