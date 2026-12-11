@@ -60,7 +60,7 @@ export default function BillingHistoryPage() {
   const [logs, setLogs] = useState<BillingLogItem[]>([]);
   const [pagination, setPagination] = useState<PaginationData | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const [perPage, setPerPage] = useState<number>(25);
+  const [perPage, setPerPage] = useState<number>(20);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedLog, setSelectedLog] = useState<BillingLogItem | null>(null);
   const [copied, setCopied] = useState<boolean>(false);

@@ -27,7 +27,7 @@ import {
 export default function BillingTemplatesPage() {
   const [templates, setTemplates] = useState<BillingTemplate[]>([]);
   const [page, setPage] = useState<number>(1);
-  const [perPage, setPerPage] = useState<number>(25);
+  const [perPage, setPerPage] = useState<number>(20);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingTemplate, setEditingTemplate] = useState<BillingTemplate | null>(null);

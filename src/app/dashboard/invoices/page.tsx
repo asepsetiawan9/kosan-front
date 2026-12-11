@@ -19,7 +19,7 @@ export default function InvoicesManagementPage() {
   const [selectedStatus, setSelectedStatus] = useState<string>('');
   const [selectedPeriod, setSelectedPeriod] = useState<string>('');
   const [page, setPage] = useState<number>(1);
-  const [perPage, setPerPage] = useState<number>(25);
+  const [perPage, setPerPage] = useState<number>(20);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);

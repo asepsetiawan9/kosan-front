@@ -25,7 +25,7 @@ export default function AdminComplaintsPage() {
   const [search, setSearch] = useState<string>('');
   const [tenantPage, setTenantPage] = useState<number>(1);
   const [publicPage, setPublicPage] = useState<number>(1);
-  const [perPage, setPerPage] = useState<number>(25);
+  const [perPage, setPerPage] = useState<number>(20);
 
   // Selected complaint for response modal
   const [selectedComplaint, setSelectedComplaint] = useState<Complaint | null>(null);

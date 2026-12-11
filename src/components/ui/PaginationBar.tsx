@@ -31,7 +31,7 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
   onPageChange,
   perPage,
   onPerPageChange,
-  perPageOptions = [10, 25, 50, 100],
+  perPageOptions = [10, 20, 30, 50, 100],
   className = '',
 }) => {
   const total = meta?.total ?? displayedCount;

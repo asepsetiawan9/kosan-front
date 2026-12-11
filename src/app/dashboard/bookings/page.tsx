@@ -22,7 +22,7 @@ export default function AdminBookingsPage() {
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [page, setPage] = useState<number>(1);
-  const [perPage, setPerPage] = useState<number>(25);
+  const [perPage, setPerPage] = useState<number>(20);
 
   // Selected Booking for Detail / Modals
   const [detailBooking, setDetailBooking] = useState<Booking | null>(null);
