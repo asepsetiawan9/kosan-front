@@ -19,12 +19,14 @@ import { Button } from '@/components/ui/Button';
 import { UserTable } from '@/components/admin/UserTable';
 import { UserFormModal, UserFormValues } from '@/components/admin/UserFormModal';
 import { ConfirmDeleteModal } from '@/components/admin/ConfirmDeleteModal';
+import { PaginationBar, PaginationMeta } from '@/components/ui/PaginationBar';
 import { apiRequest } from '@/lib/api';
 import { User, UserSummary } from '@/lib/types';
 
 interface UsersApiResponse {
   data: User[];
   summary: UserSummary;
+  meta?: PaginationMeta;
 }
 
 export default function UserManagementPage() {
@@ -32,6 +34,8 @@ export default function UserManagementPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [page, setPage] = useState<number>(1);
+  const perPage = 25;
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -41,12 +45,14 @@ export default function UserManagementPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const queryKey = ['admin-users', searchTerm, roleFilter, statusFilter];
+  const queryKey = ['admin-users', searchTerm, roleFilter, statusFilter, page];
 
   const { data, isLoading } = useQuery<UsersApiResponse>({
     queryKey,
     queryFn: () => {
       const params = new URLSearchParams();
+      params.append('page', String(page));
+      params.append('per_page', String(perPage));
       if (searchTerm) params.append('search', searchTerm);
       if (roleFilter !== 'all') params.append('role', roleFilter);
       if (statusFilter !== 'all') params.append('is_active', statusFilter === 'active' ? '1' : '0');
@@ -225,7 +231,10 @@ export default function UserManagementPage() {
               type="text"
               placeholder="Cari nama pengguna, alamat email, atau nomor HP..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setPage(1);
+              }}
               className="w-full pl-9 pr-3.5 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition"
             />
           </div>
@@ -236,7 +245,10 @@ export default function UserManagementPage() {
               <span>Role:</span>
               <select
                 value={roleFilter}
-                onChange={(e) => setRoleFilter(e.target.value)}
+                onChange={(e) => {
+                  setRoleFilter(e.target.value);
+                  setPage(1);
+                }}
                 className="bg-transparent focus:outline-none text-teal-800 font-bold cursor-pointer"
               >
                 <option value="all">Semua</option>
@@ -249,7 +261,10 @@ export default function UserManagementPage() {
               <span>Status:</span>
               <select
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setPage(1);
+                }}
                 className="bg-transparent focus:outline-none text-teal-800 font-bold cursor-pointer"
               >
                 <option value="all">Semua</option>
@@ -270,6 +285,13 @@ export default function UserManagementPage() {
           setDeleteError(null);
           setDeletingUser(user);
         }}
+      />
+
+      <PaginationBar
+        meta={data?.meta}
+        displayedCount={users.length}
+        itemLabel="pengguna"
+        onPageChange={setPage}
       />
 
       {/* Form Modal (Create / Edit) */}

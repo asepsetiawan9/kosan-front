@@ -10,6 +10,7 @@ import { InvoiceTable } from '@/components/admin/InvoiceTable';
 import { InvoiceFormModal, InvoiceFormValues } from '@/components/admin/InvoiceFormModal';
 import { PaymentPromiseModal, PaymentPromiseFormValues } from '@/components/admin/PaymentPromiseModal';
 import { ConfirmDeleteModal } from '@/components/admin/ConfirmDeleteModal';
+import { PaginationBar, PaginationMeta } from '@/components/ui/PaginationBar';
 import { apiRequest } from '@/lib/api';
 import { Invoice, Tenancy } from '@/lib/types';
 
@@ -17,6 +18,8 @@ export default function InvoicesManagementPage() {
   const queryClient = useQueryClient();
   const [selectedStatus, setSelectedStatus] = useState<string>('');
   const [selectedPeriod, setSelectedPeriod] = useState<string>('');
+  const [page, setPage] = useState<number>(1);
+  const perPage = 25;
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
@@ -29,13 +32,15 @@ export default function InvoicesManagementPage() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Fetch Invoices
-  const { data: invoicesData, isLoading } = useQuery<{ data: Invoice[] }>({
-    queryKey: ['invoices', selectedStatus, selectedPeriod],
+  const { data: invoicesData, isLoading } = useQuery<{ data: Invoice[]; meta?: PaginationMeta }>({
+    queryKey: ['invoices', selectedStatus, selectedPeriod, page],
     queryFn: () => {
       const params = new URLSearchParams();
+      params.append('page', String(page));
+      params.append('per_page', String(perPage));
       if (selectedStatus) params.append('status', selectedStatus);
       if (selectedPeriod) params.append('period', selectedPeriod);
-      return apiRequest<{ data: Invoice[] }>(`admin/invoices?${params.toString()}`);
+      return apiRequest<{ data: Invoice[]; meta?: PaginationMeta }>(`admin/invoices?${params.toString()}`);
     },
   });
 
@@ -216,7 +221,10 @@ export default function InvoicesManagementPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <select
             value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
+            onChange={(e) => {
+              setSelectedStatus(e.target.value);
+              setPage(1);
+            }}
             className="w-full px-3.5 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition text-slate-700"
           >
             <option value="">Semua Status Tagihan</option>
@@ -231,12 +239,18 @@ export default function InvoicesManagementPage() {
             <input
               type="month"
               value={selectedPeriod}
-              onChange={(e) => setSelectedPeriod(e.target.value)}
+              onChange={(e) => {
+                setSelectedPeriod(e.target.value);
+                setPage(1);
+              }}
               className="w-full px-3.5 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition text-slate-700"
             />
             {selectedPeriod && (
               <button
-                onClick={() => setSelectedPeriod('')}
+                onClick={() => {
+                  setSelectedPeriod('');
+                  setPage(1);
+                }}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600"
               >
                 Clear
@@ -260,6 +274,13 @@ export default function InvoicesManagementPage() {
           setDeleteError(null);
           setDeletingInvoice(inv);
         }}
+      />
+
+      <PaginationBar
+        meta={invoicesData?.meta}
+        displayedCount={invoices.length}
+        itemLabel="tagihan"
+        onPageChange={setPage}
       />
 
       {/* Modal Buat / Edit Tagihan Component */}

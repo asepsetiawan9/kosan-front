@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDeleteModal } from '@/components/admin/ConfirmDeleteModal';
+import { PaginationBar, PaginationMeta } from '@/components/ui/PaginationBar';
 import { apiRequest, formatRupiah } from '@/lib/api';
 import { PaymentPromise } from '@/lib/types';
 
@@ -23,18 +24,22 @@ export default function PaymentPromisesPage() {
   const queryClient = useQueryClient();
   const [selectedStatus, setSelectedStatus] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState<string>('');
+  const [page, setPage] = useState<number>(1);
+  const perPage = 25;
   const [deletingPromise, setDeletingPromise] = useState<PaymentPromise | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const { data: promisesData, isLoading } = useQuery<{ data: PaymentPromise[] }>({
-    queryKey: ['payment-promises', selectedStatus, searchTerm],
+  const { data: promisesData, isLoading } = useQuery<{ data: PaymentPromise[]; meta?: PaginationMeta }>({
+    queryKey: ['payment-promises', selectedStatus, searchTerm, page],
     queryFn: () => {
       const params = new URLSearchParams();
+      params.append('page', String(page));
+      params.append('per_page', String(perPage));
       if (selectedStatus) params.append('status', selectedStatus);
       if (searchTerm) params.append('search', searchTerm);
-      return apiRequest<{ data: PaymentPromise[] }>(`admin/payment-promises?${params.toString()}`);
+      return apiRequest<{ data: PaymentPromise[]; meta?: PaginationMeta }>(`admin/payment-promises?${params.toString()}`);
     },
   });
 
@@ -149,14 +154,20 @@ export default function PaymentPromisesPage() {
               type="text"
               placeholder="Cari nama penghuni, nomor HP, atau nomor tagihan..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setPage(1);
+              }}
               className="w-full pl-9 pr-3.5 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition"
             />
           </div>
 
           <select
             value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
+            onChange={(e) => {
+              setSelectedStatus(e.target.value);
+              setPage(1);
+            }}
             className="w-full px-3.5 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition text-slate-700"
           >
             <option value="">Semua Status Janji Bayar</option>
@@ -278,6 +289,13 @@ export default function PaymentPromisesPage() {
           </table>
         </div>
       </Card>
+
+      <PaginationBar
+        meta={promisesData?.meta}
+        displayedCount={promises.length}
+        itemLabel="janji bayar"
+        onPageChange={setPage}
+      />
 
       <ConfirmDeleteModal
         isOpen={Boolean(deletingPromise)}

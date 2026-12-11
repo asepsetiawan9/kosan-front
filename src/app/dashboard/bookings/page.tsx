@@ -7,6 +7,7 @@ import { BookingTable } from '@/components/admin/BookingTable';
 import { BookingDetailDrawer, NegotiateBookingPayload } from '@/components/admin/BookingDetailDrawer';
 import { KtpPreviewModal } from '@/components/admin/KtpPreviewModal';
 import { ConfirmDeleteModal } from '@/components/admin/ConfirmDeleteModal';
+import { PaginationBar, PaginationMeta } from '@/components/ui/PaginationBar';
 import { 
   CalendarCheck, 
   Search, 
@@ -20,6 +21,8 @@ export default function AdminBookingsPage() {
   const queryClient = useQueryClient();
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [page, setPage] = useState<number>(1);
+  const perPage = 25;
 
   // Selected Booking for Detail / Modals
   const [detailBooking, setDetailBooking] = useState<Booking | null>(null);
@@ -35,10 +38,12 @@ export default function AdminBookingsPage() {
   const [ktpModalData, setKtpModalData] = useState<{ url: string; name: string } | null>(null);
 
   // Fetch Bookings
-  const { data: bookingsData, isLoading, error } = useQuery<{ data: Booking[] }>({
-    queryKey: ['admin-bookings', selectedStatus, searchQuery],
+  const { data: bookingsData, isLoading, error } = useQuery<{ data: Booking[]; meta?: PaginationMeta }>({
+    queryKey: ['admin-bookings', selectedStatus, searchQuery, page],
     queryFn: async () => {
       const params = new URLSearchParams();
+      params.append('page', String(page));
+      params.append('per_page', String(perPage));
       if (selectedStatus !== 'all') {
         params.append('status', selectedStatus);
       }
@@ -191,7 +196,10 @@ export default function AdminBookingsPage() {
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setSelectedStatus(tab.id)}
+                onClick={() => {
+                  setSelectedStatus(tab.id);
+                  setPage(1);
+                }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   selectedStatus === tab.id
                     ? 'bg-teal-700 text-white shadow-xs'
@@ -210,7 +218,10 @@ export default function AdminBookingsPage() {
               type="text"
               placeholder="Cari nama, no HP..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
               className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-300 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all placeholder:text-slate-400"
             />
           </div>
@@ -232,6 +243,13 @@ export default function AdminBookingsPage() {
           setDeleteError(null);
           setDeletingBooking(b);
         }}
+      />
+
+      <PaginationBar
+        meta={bookingsData?.meta}
+        displayedCount={bookings.length}
+        itemLabel="booking"
+        onPageChange={setPage}
       />
 
       {/* Booking Detail Drawer Component */}

@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';
+import { PaginationBar } from '@/components/ui/PaginationBar';
 import { apiRequest } from '@/lib/api';
 import { Facility } from '@/lib/types';
 
@@ -196,6 +197,14 @@ export default function FacilitiesManagementPage() {
           </div>
         );
       })}
+
+      {/* Total Facilities Count */}
+      {!isLoading && (
+        <PaginationBar
+          displayedCount={facilities.length}
+          itemLabel="fasilitas"
+        />
+      )}
 
       {/* Modal Tambah Fasilitas */}
       <Modal

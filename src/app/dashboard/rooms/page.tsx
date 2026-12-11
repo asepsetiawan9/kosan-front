@@ -2,9 +2,10 @@
 
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, CheckCircle2, AlertCircle, X, DoorClosed, DoorOpen, Users, Wrench, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, Search, CheckCircle2, AlertCircle, X, DoorClosed, DoorOpen, Users, Wrench } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { PaginationBar } from '@/components/ui/PaginationBar';
 import { RoomTable } from '@/components/admin/RoomTable';
 import { RoomFormModal, RoomFormValues } from '@/components/admin/RoomFormModal';
 import { DeleteRoomModal } from '@/components/admin/DeleteRoomModal';
@@ -454,43 +455,13 @@ export default function RoomsManagementPage() {
         }
       />
 
-      {/* Pagination Controls */}
-      {pagination && pagination.total > perPage && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white border border-slate-200/90 rounded-2xl px-4 py-3 shadow-soft-card">
-          <p className="text-xs text-slate-500">
-            Menampilkan <span className="font-semibold text-slate-800">{pagination.from ?? 0}</span>–
-            <span className="font-semibold text-slate-800">{pagination.to ?? 0}</span> dari{' '}
-            <span className="font-semibold text-slate-800">{pagination.total}</span> kamar
-          </p>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={pagination.current_page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="text-xs flex items-center gap-1"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-              Sebelumnya
-            </Button>
-            <span className="text-xs font-semibold text-slate-700 px-2">
-              Halaman {pagination.current_page} / {pagination.last_page}
-            </span>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={pagination.current_page >= pagination.last_page}
-              onClick={() => setPage((p) => Math.min(pagination.last_page, p + 1))}
-              className="text-xs flex items-center gap-1"
-            >
-              Berikutnya
-              <ChevronRight className="w-3.5 h-3.5" />
-            </Button>
-          </div>
-        </div>
-      )}
+      {/* Pagination Controls & Displayed Count */}
+      <PaginationBar
+        meta={pagination}
+        displayedCount={rooms.length}
+        itemLabel="kamar"
+        onPageChange={setPage}
+      />
 
       {/* Modal Form Tambah / Edit Kamar Component */}
       <RoomFormModal

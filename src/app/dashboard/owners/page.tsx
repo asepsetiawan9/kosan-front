@@ -8,12 +8,15 @@ import { Button } from '@/components/ui/Button';
 import { OwnerTable } from '@/components/admin/OwnerTable';
 import { OwnerFormModal, OwnerFormValues } from '@/components/admin/OwnerFormModal';
 import { ConfirmDeleteModal } from '@/components/admin/ConfirmDeleteModal';
+import { PaginationBar, PaginationMeta } from '@/components/ui/PaginationBar';
 import { apiRequest } from '@/lib/api';
 import { Owner } from '@/lib/types';
 
 export default function OwnersManagementPage() {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
+  const [page, setPage] = useState(1);
+  const perPage = 25;
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingOwner, setEditingOwner] = useState<Owner | null>(null);
   const [deletingOwner, setDeletingOwner] = useState<Owner | null>(null);
@@ -21,12 +24,14 @@ export default function OwnersManagementPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const { data: ownersData, isLoading } = useQuery<{ data: Owner[] }>({
-    queryKey: ['owners', searchTerm],
+  const { data: ownersData, isLoading } = useQuery<{ data: Owner[]; meta?: PaginationMeta }>({
+    queryKey: ['owners', searchTerm, page],
     queryFn: () => {
       const params = new URLSearchParams();
+      params.append('page', String(page));
+      params.append('per_page', String(perPage));
       if (searchTerm) params.append('search', searchTerm);
-      return apiRequest<{ data: Owner[] }>(`admin/owners?${params.toString()}`);
+      return apiRequest<{ data: Owner[]; meta?: PaginationMeta }>(`admin/owners?${params.toString()}`);
     },
   });
 
@@ -156,7 +161,10 @@ export default function OwnersManagementPage() {
             type="text"
             placeholder="Cari nama pemilik, nomor HP, email, atau nama bank..."
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setPage(1);
+            }}
             className="w-full pl-9 pr-3.5 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition"
           />
         </div>
@@ -170,6 +178,13 @@ export default function OwnersManagementPage() {
           setDeleteError(null);
           setDeletingOwner(owner);
         }}
+      />
+
+      <PaginationBar
+        meta={ownersData?.meta}
+        displayedCount={owners.length}
+        itemLabel="pemilik"
+        onPageChange={setPage}
       />
 
       <OwnerFormModal

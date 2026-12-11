@@ -14,6 +14,7 @@ import {
 import { apiRequest } from '@/lib/api';
 import { Complaint, ComplaintStatus, PublicComplaint, PublicComplaintStatus } from '@/lib/types';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { PaginationBar, PaginationMeta } from '@/components/ui/PaginationBar';
 
 export default function AdminComplaintsPage() {
   const queryClient = useQueryClient();
@@ -22,6 +23,9 @@ export default function AdminComplaintsPage() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [search, setSearch] = useState<string>('');
+  const [tenantPage, setTenantPage] = useState<number>(1);
+  const [publicPage, setPublicPage] = useState<number>(1);
+  const perPage = 25;
 
   // Selected complaint for response modal
   const [selectedComplaint, setSelectedComplaint] = useState<Complaint | null>(null);
@@ -33,15 +37,17 @@ export default function AdminComplaintsPage() {
   const [modalImagePreview, setModalImagePreview] = useState<string | null>(null);
 
   // Fetch Tenant complaints
-  const { data: tenantData, isLoading: isLoadingTenant } = useQuery<{ data: Complaint[]; meta: { total: number } }>({
-    queryKey: ['admin-complaints', statusFilter, categoryFilter, search],
+  const { data: tenantData, isLoading: isLoadingTenant } = useQuery<{ data: Complaint[]; meta: PaginationMeta }>({
+    queryKey: ['admin-complaints', statusFilter, categoryFilter, search, tenantPage],
     queryFn: async () => {
       const params = new URLSearchParams();
+      params.append('page', String(tenantPage));
+      params.append('per_page', String(perPage));
       if (statusFilter !== 'all') params.append('status', statusFilter);
       if (categoryFilter !== 'all') params.append('category', categoryFilter);
       if (search.trim()) params.append('search', search.trim());
 
-      return apiRequest<{ data: Complaint[]; meta: { total: number } }>(
+      return apiRequest<{ data: Complaint[]; meta: PaginationMeta }>(
         `/admin/complaints?${params.toString()}`
       );
     },
@@ -49,15 +55,17 @@ export default function AdminComplaintsPage() {
   });
 
   // Fetch Public complaints
-  const { data: publicData, isLoading: isLoadingPublic } = useQuery<{ data: PublicComplaint[]; meta: { total: number } }>({
-    queryKey: ['admin-public-complaints', statusFilter, categoryFilter, search],
+  const { data: publicData, isLoading: isLoadingPublic } = useQuery<{ data: PublicComplaint[]; meta: PaginationMeta }>({
+    queryKey: ['admin-public-complaints', statusFilter, categoryFilter, search, publicPage],
     queryFn: async () => {
       const params = new URLSearchParams();
+      params.append('page', String(publicPage));
+      params.append('per_page', String(perPage));
       if (statusFilter !== 'all') params.append('status', statusFilter);
       if (categoryFilter !== 'all') params.append('category', categoryFilter);
       if (search.trim()) params.append('search', search.trim());
 
-      return apiRequest<{ data: PublicComplaint[]; meta: { total: number } }>(
+      return apiRequest<{ data: PublicComplaint[]; meta: PaginationMeta }>(
         `/admin/public-complaints?${params.toString()}`
       );
     },
@@ -196,7 +204,11 @@ export default function AdminComplaintsPage() {
           ).map((st) => (
             <button
               key={st}
-              onClick={() => setStatusFilter(st)}
+              onClick={() => {
+                setStatusFilter(st);
+                setTenantPage(1);
+                setPublicPage(1);
+              }}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-all shrink-0 cursor-pointer ${
                 statusFilter === st
                   ? 'bg-emerald-800 text-white shadow-xs'
@@ -212,7 +224,11 @@ export default function AdminComplaintsPage() {
         <div className="flex items-center gap-3 w-full md:w-auto">
           <select
             value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
+            onChange={(e) => {
+              setCategoryFilter(e.target.value);
+              setTenantPage(1);
+              setPublicPage(1);
+            }}
             className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 font-semibold focus:bg-white outline-none cursor-pointer"
           >
             <option value="all">Semua Kategori</option>
@@ -229,7 +245,11 @@ export default function AdminComplaintsPage() {
               type="text"
               placeholder="Cari keluhan atau nama..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setTenantPage(1);
+                setPublicPage(1);
+              }}
               className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-600 outline-none"
             />
           </div>
@@ -330,6 +350,15 @@ export default function AdminComplaintsPage() {
             </div>
           </div>
         )
+      )}
+
+      {activeTab === 'tenant' && !isLoading && (
+        <PaginationBar
+          meta={tenantData?.meta}
+          displayedCount={tenantComplaints.length}
+          itemLabel="aduan penghuni"
+          onPageChange={setTenantPage}
+        />
       )}
 
       {/* CONTENT: PUBLIC COMPLAINTS TABLE */}
@@ -442,6 +471,15 @@ export default function AdminComplaintsPage() {
             </div>
           </div>
         )
+      )}
+
+      {activeTab === 'public' && !isLoading && (
+        <PaginationBar
+          meta={publicData?.meta}
+          displayedCount={publicComplaints.length}
+          itemLabel="aduan publik"
+          onPageChange={setPublicPage}
+        />
       )}
 
       {/* Response Modal for Tenant Complaint */}

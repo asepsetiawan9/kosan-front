@@ -8,12 +8,15 @@ import { Button } from '@/components/ui/Button';
 import { PropertyTable } from '@/components/admin/PropertyTable';
 import { PropertyFormModal, PropertyFormValues } from '@/components/admin/PropertyFormModal';
 import { ConfirmDeleteModal } from '@/components/admin/ConfirmDeleteModal';
+import { PaginationBar, PaginationMeta } from '@/components/ui/PaginationBar';
 import { apiRequest } from '@/lib/api';
 import { Property } from '@/lib/types';
 
 export default function PropertiesManagementPage() {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
+  const [page, setPage] = useState(1);
+  const perPage = 25;
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProperty, setEditingProperty] = useState<Property | null>(null);
   const [deletingProperty, setDeletingProperty] = useState<Property | null>(null);
@@ -22,12 +25,14 @@ export default function PropertiesManagementPage() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Fetch Properties
-  const { data: propertiesData, isLoading } = useQuery<{ data: Property[] }>({
-    queryKey: ['properties', searchTerm],
+  const { data: propertiesData, isLoading } = useQuery<{ data: Property[]; meta?: PaginationMeta }>({
+    queryKey: ['properties', searchTerm, page],
     queryFn: () => {
       const params = new URLSearchParams();
+      params.append('page', String(page));
+      params.append('per_page', String(perPage));
       if (searchTerm) params.append('search', searchTerm);
-      return apiRequest<{ data: Property[] }>(`admin/properties?${params.toString()}`);
+      return apiRequest<{ data: Property[]; meta?: PaginationMeta }>(`admin/properties?${params.toString()}`);
     },
   });
 
@@ -161,7 +166,10 @@ export default function PropertiesManagementPage() {
             type="text"
             placeholder="Cari nama properti, kota, alamat, atau nama pemilik..."
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setPage(1);
+            }}
             className="w-full pl-9 pr-3.5 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition"
           />
         </div>
@@ -173,6 +181,13 @@ export default function PropertiesManagementPage() {
         isLoading={isLoading}
         onEditProperty={openEditModal}
         onDeleteProperty={handleDelete}
+      />
+
+      <PaginationBar
+        meta={propertiesData?.meta}
+        displayedCount={properties.length}
+        itemLabel="properti"
+        onPageChange={setPage}
       />
 
       {/* Modal Form Tambah / Edit Properti Component */}

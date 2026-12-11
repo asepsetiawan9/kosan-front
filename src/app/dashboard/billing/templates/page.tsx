@@ -7,6 +7,7 @@ import { apiRequest } from '@/lib/api';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { PaginationBar } from '@/components/ui/PaginationBar';
 import {
   FileText,
   Plus,
@@ -345,6 +346,14 @@ export default function BillingTemplatesPage() {
           )}
         </form>
       </Card>
+
+      {/* Templates Count */}
+      {!isLoading && (
+        <PaginationBar
+          displayedCount={templates.length}
+          itemLabel="template pesan"
+        />
+      )}
 
       {/* Templates Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

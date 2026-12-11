@@ -10,6 +10,7 @@ import { TenancyFormModal, TenancyFormValues } from '@/components/admin/TenancyF
 import { CheckoutModal, CheckoutFormValues } from '@/components/admin/CheckoutModal';
 import { TenantDocumentsDrawer } from '@/components/admin/TenantDocumentsDrawer';
 import { ConfirmDeleteModal } from '@/components/admin/ConfirmDeleteModal';
+import { PaginationBar, PaginationMeta } from '@/components/ui/PaginationBar';
 import { apiRequest } from '@/lib/api';
 import { Tenancy, Room } from '@/lib/types';
 
@@ -17,6 +18,8 @@ export default function TenanciesManagementPage() {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<string>('');
+  const [page, setPage] = useState(1);
+  const perPage = 25;
 
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
@@ -32,13 +35,15 @@ export default function TenanciesManagementPage() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Fetch Tenancies
-  const { data: tenanciesData, isLoading } = useQuery<{ data: Tenancy[] }>({
-    queryKey: ['tenancies', selectedStatus, searchTerm],
+  const { data: tenanciesData, isLoading } = useQuery<{ data: Tenancy[]; meta?: PaginationMeta }>({
+    queryKey: ['tenancies', selectedStatus, searchTerm, page],
     queryFn: () => {
       const params = new URLSearchParams();
+      params.append('page', String(page));
+      params.append('per_page', String(perPage));
       if (selectedStatus) params.append('status', selectedStatus);
       if (searchTerm) params.append('search', searchTerm);
-      return apiRequest<{ data: Tenancy[] }>(`admin/tenancies?${params.toString()}`);
+      return apiRequest<{ data: Tenancy[]; meta?: PaginationMeta }>(`admin/tenancies?${params.toString()}`);
     },
   });
 
@@ -174,14 +179,20 @@ export default function TenanciesManagementPage() {
               type="text"
               placeholder="Cari nama atau telepon penyewa..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setPage(1);
+              }}
               className="w-full pl-9 pr-3.5 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition"
             />
           </div>
 
           <select
             value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
+            onChange={(e) => {
+              setSelectedStatus(e.target.value);
+              setPage(1);
+            }}
             className="w-full px-3.5 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition text-slate-700"
           >
             <option value="">Semua Status Sewa</option>
@@ -202,6 +213,13 @@ export default function TenanciesManagementPage() {
           setDeleteError(null);
           setDeletingTenancy(t);
         }}
+      />
+
+      <PaginationBar
+        meta={tenanciesData?.meta}
+        displayedCount={tenancies.length}
+        itemLabel="penyewa"
+        onPageChange={setPage}
       />
 
       {/* Modal Registrasi Penyewa Component */}

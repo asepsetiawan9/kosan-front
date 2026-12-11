@@ -6,6 +6,7 @@ import { apiRequest } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/ui/Modal';
+import { PaginationBar } from '@/components/ui/PaginationBar';
 import {
   History,
   ArrowLeft,
@@ -230,33 +231,15 @@ export default function BillingHistoryPage() {
           </table>
         </div>
 
-        {/* Pagination */}
-        {pagination && pagination.last_page > 1 && (
-          <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100 text-xs">
-            <span className="text-slate-500">
-              Halaman {pagination.current_page} dari {pagination.last_page} ({pagination.total} total)
-            </span>
-            <div className="flex items-center gap-1">
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={currentPage <= 1}
-                onClick={() => loadHistory(currentPage - 1)}
-                className="text-xs h-7"
-              >
-                Sebelumnya
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={currentPage >= pagination.last_page}
-                onClick={() => loadHistory(currentPage + 1)}
-                className="text-xs h-7"
-              >
-                Selanjutnya
-              </Button>
-            </div>
-          </div>
+        {/* Pagination & Displayed Count */}
+        {pagination && (
+          <PaginationBar
+            meta={pagination}
+            displayedCount={logs.length}
+            itemLabel="riwayat penagihan"
+            onPageChange={(p) => loadHistory(p)}
+            className="rounded-none border-0 border-t border-slate-100 shadow-none"
+          />
         )}
       </div>
 
