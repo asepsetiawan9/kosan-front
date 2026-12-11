@@ -43,9 +43,16 @@ export default function DashboardOverviewPage() {
     queryFn: () => apiRequest<{ data: Property[] }>('admin/properties?all=1'),
   });
 
-  const { data: roomsData, isLoading: loadingRooms } = useQuery<{ data: Room[] }>({
+  const { data: roomsData, isLoading: loadingRooms } = useQuery<{
+    data: Room[];
+    summary?: { total: number; kosong: number; terisi: number; maintenance: number };
+  }>({
     queryKey: ['rooms'],
-    queryFn: () => apiRequest<{ data: Room[] }>('admin/rooms'),
+    queryFn: () =>
+      apiRequest<{
+        data: Room[];
+        summary?: { total: number; kosong: number; terisi: number; maintenance: number };
+      }>('admin/rooms'),
   });
 
   const { data: tenanciesData, isLoading: loadingTenancies } = useQuery<{ data: Tenancy[] }>({
@@ -87,7 +94,7 @@ export default function DashboardOverviewPage() {
   const billingTargets = billingTargetsData?.data || [];
   const billingTemplates = billingTemplatesData?.data || [];
 
-  const totalRooms = rooms.length;
+  const totalRooms = roomsData?.summary?.total ?? rooms.length;
   const unpaidInvoices = invoices.filter((i) => i.status === 'belum_bayar' || i.status === 'terlambat');
   const unpaidTotal = unpaidInvoices.reduce((sum, i) => sum + Number(i.total_amount), 0);
 

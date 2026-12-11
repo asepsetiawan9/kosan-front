@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, CheckCircle2, AlertCircle, X, DoorClosed, DoorOpen, Users, Wrench } from 'lucide-react';
+import { Plus, Search, CheckCircle2, AlertCircle, X, DoorClosed, DoorOpen, Users, Wrench, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { RoomTable } from '@/components/admin/RoomTable';
@@ -11,6 +11,26 @@ import { DeleteRoomModal } from '@/components/admin/DeleteRoomModal';
 import { apiRequest } from '@/lib/api';
 import { Room, Facility, Property, Owner } from '@/lib/types';
 
+interface RoomsSummary {
+  total: number;
+  kosong: number;
+  terisi: number;
+  maintenance: number;
+}
+
+interface RoomsPaginatedResponse {
+  data: Room[];
+  meta?: {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+    from: number | null;
+    to: number | null;
+  };
+  summary?: RoomsSummary;
+}
+
 export default function RoomsManagementPage() {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
@@ -18,6 +38,8 @@ export default function RoomsManagementPage() {
   const [selectedOwner, setSelectedOwner] = useState<string>('');
   const [selectedStatus, setSelectedStatus] = useState<string>('');
   const [selectedType, setSelectedType] = useState<string>('');
+  const [page, setPage] = useState<number>(1);
+  const perPage = 50;
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
@@ -38,23 +60,19 @@ export default function RoomsManagementPage() {
     queryFn: () => apiRequest<{ data: Owner[] }>('admin/owners?all=1'),
   });
 
-  // Fetch All Rooms for status summary counters
-  const { data: allRoomsData } = useQuery<{ data: Room[] }>({
-    queryKey: ['rooms', 'all-summary'],
-    queryFn: () => apiRequest<{ data: Room[] }>('admin/rooms?all=1'),
-  });
-
-  // Fetch Filtered Rooms
-  const { data: roomsData, isLoading } = useQuery<{ data: Room[] }>({
-    queryKey: ['rooms', selectedProperty, selectedOwner, selectedStatus, selectedType, searchTerm],
+  // Fetch Filtered Rooms + Accurate SQL Summary & Pagination Meta
+  const { data: roomsData, isLoading } = useQuery<RoomsPaginatedResponse>({
+    queryKey: ['rooms', selectedProperty, selectedOwner, selectedStatus, selectedType, searchTerm, page],
     queryFn: () => {
       const params = new URLSearchParams();
+      params.append('page', String(page));
+      params.append('per_page', String(perPage));
       if (selectedProperty) params.append('property_id', selectedProperty);
       if (selectedOwner) params.append('owner_id', selectedOwner);
       if (selectedStatus) params.append('status', selectedStatus);
       if (selectedType) params.append('type', selectedType);
       if (searchTerm) params.append('search', searchTerm);
-      return apiRequest<{ data: Room[] }>(`admin/rooms?${params.toString()}`);
+      return apiRequest<RoomsPaginatedResponse>(`admin/rooms?${params.toString()}`);
     },
   });
 
@@ -67,13 +85,13 @@ export default function RoomsManagementPage() {
   const properties = propertiesData?.data || [];
   const owners = ownersData?.data || [];
   const rooms = roomsData?.data || [];
-  const allRooms = allRoomsData?.data || rooms;
+  const pagination = roomsData?.meta;
   const facilities = facilitiesData?.data || [];
 
-  const totalCount = allRooms.length;
-  const kosongCount = allRooms.filter((r) => r.status === 'kosong').length;
-  const terisiCount = allRooms.filter((r) => r.status === 'terisi').length;
-  const maintenanceCount = allRooms.filter((r) => r.status === 'maintenance').length;
+  const totalCount = roomsData?.summary?.total ?? pagination?.total ?? rooms.length;
+  const kosongCount = roomsData?.summary?.kosong ?? rooms.filter((r) => r.status === 'kosong').length;
+  const terisiCount = roomsData?.summary?.terisi ?? rooms.filter((r) => r.status === 'terisi').length;
+  const maintenanceCount = roomsData?.summary?.maintenance ?? rooms.filter((r) => r.status === 'maintenance').length;
 
   const buildRoomPayload = (data: RoomFormValues, method?: 'PUT') => {
     if (data.photoFile) {
@@ -354,14 +372,20 @@ export default function RoomsManagementPage() {
               type="text"
               placeholder="Cari nomor atau nama..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setPage(1);
+              }}
               className="w-full pl-9 pr-3.5 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition"
             />
           </div>
 
           <select
             value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
+            onChange={(e) => {
+              setSelectedStatus(e.target.value);
+              setPage(1);
+            }}
             className="w-full px-3.5 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition text-slate-700"
           >
             <option value="">Semua Status Kamar</option>
@@ -372,7 +396,10 @@ export default function RoomsManagementPage() {
 
           <select
             value={selectedOwner}
-            onChange={(e) => setSelectedOwner(e.target.value)}
+            onChange={(e) => {
+              setSelectedOwner(e.target.value);
+              setPage(1);
+            }}
             className="w-full px-3.5 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition text-slate-700"
           >
             <option value="">Semua Pemilik Kamar</option>
@@ -385,7 +412,10 @@ export default function RoomsManagementPage() {
 
           <select
             value={selectedProperty}
-            onChange={(e) => setSelectedProperty(e.target.value)}
+            onChange={(e) => {
+              setSelectedProperty(e.target.value);
+              setPage(1);
+            }}
             className="w-full px-3.5 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition text-slate-700"
           >
             <option value="">Semua Gedung Properti</option>
@@ -398,7 +428,10 @@ export default function RoomsManagementPage() {
 
           <select
             value={selectedType}
-            onChange={(e) => setSelectedType(e.target.value)}
+            onChange={(e) => {
+              setSelectedType(e.target.value);
+              setPage(1);
+            }}
             className="w-full px-3.5 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition text-slate-700"
           >
             <option value="">Semua Tipe Kamar</option>
@@ -420,6 +453,44 @@ export default function RoomsManagementPage() {
           toggleStatusMutation.mutate({ id: room.id, status: nextStatus })
         }
       />
+
+      {/* Pagination Controls */}
+      {pagination && pagination.total > perPage && (
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white border border-slate-200/90 rounded-2xl px-4 py-3 shadow-soft-card">
+          <p className="text-xs text-slate-500">
+            Menampilkan <span className="font-semibold text-slate-800">{pagination.from ?? 0}</span>–
+            <span className="font-semibold text-slate-800">{pagination.to ?? 0}</span> dari{' '}
+            <span className="font-semibold text-slate-800">{pagination.total}</span> kamar
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={pagination.current_page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="text-xs flex items-center gap-1"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              Sebelumnya
+            </Button>
+            <span className="text-xs font-semibold text-slate-700 px-2">
+              Halaman {pagination.current_page} / {pagination.last_page}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={pagination.current_page >= pagination.last_page}
+              onClick={() => setPage((p) => Math.min(pagination.last_page, p + 1))}
+              className="text-xs flex items-center gap-1"
+            >
+              Berikutnya
+              <ChevronRight className="w-3.5 h-3.5" />
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Modal Form Tambah / Edit Kamar Component */}
       <RoomFormModal
