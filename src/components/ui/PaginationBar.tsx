@@ -65,17 +65,17 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
         </p>
 
         {onPerPageChange && (
-          <div className="flex items-center gap-1.5">
-            <span>Tampilkan:</span>
+          <div className="flex items-center gap-2">
+            <span className="font-medium text-slate-600">Tampilkan:</span>
             <select
               value={effectivePerPage}
               onChange={(e) => onPerPageChange(Number(e.target.value))}
-              className="px-2 py-1 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-teal-600 cursor-pointer"
-              aria-label="Tampilkan jumlah per halaman"
+              className="px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-xl text-slate-800 shadow-xs focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 cursor-pointer"
+              aria-label="Pilih jumlah data yang ditampilkan"
             >
               {perPageOptions.map((opt) => (
                 <option key={opt} value={opt}>
-                  {opt}
+                  {opt} data
                 </option>
               ))}
             </select>
