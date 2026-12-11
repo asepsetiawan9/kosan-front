@@ -25,6 +25,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { PaginationBar } from '@/components/ui/PaginationBar';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { formatRupiah } from '@/lib/api';
 
@@ -62,6 +63,8 @@ export default function FinancialReportsPage() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState<number>(1);
+  const [perPage, setPerPage] = useState<number>(20);
 
   useEffect(() => {
     fetch('/api/proxy/admin/owners?all=1')
@@ -114,6 +117,7 @@ export default function FinancialReportsPage() {
   };
 
   useEffect(() => {
+    setPage(1);
     fetchActiveReport();
   }, [activeTab, selectedMonth, selectedYear, selectedOwnerId]);
 
@@ -363,7 +367,9 @@ export default function FinancialReportsPage() {
             </div>
           ) : (
             <div className="space-y-4">
-              {ownersReport.owners.map((owner) => (
+              {ownersReport.owners
+                .slice((page - 1) * perPage, page * perPage)
+                .map((owner) => (
                 <div
                   key={owner.owner_id}
                   className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs"
@@ -460,6 +466,24 @@ export default function FinancialReportsPage() {
               ))}
             </div>
           )}
+          {ownersReport.owners.length > 0 && (
+            <PaginationBar
+              meta={{
+                current_page: page,
+                last_page: Math.max(1, Math.ceil(ownersReport.owners.length / perPage)),
+                per_page: perPage,
+                total: ownersReport.owners.length,
+              }}
+              displayedCount={ownersReport.owners.slice((page - 1) * perPage, page * perPage).length}
+              itemLabel="pemilik"
+              onPageChange={setPage}
+              perPage={perPage}
+              onPerPageChange={(nextPerPage) => {
+                setPerPage(nextPerPage);
+                setPage(1);
+              }}
+            />
+          )}
         </div>
       ) : activeTab === 'uncollected' && uncollectedReport ? (
         <div className="space-y-6">
@@ -523,7 +547,9 @@ export default function FinancialReportsPage() {
                       </td>
                     </tr>
                   ) : (
-                    uncollectedReport.items.map((item) => {
+                    uncollectedReport.items
+                      .slice((page - 1) * perPage, page * perPage)
+                      .map((item) => {
                       const cleanPhone = (item.tenant_phone || '').replace(/[^0-9]/g, '');
                       const waPhone = cleanPhone.startsWith('0')
                         ? '62' + cleanPhone.slice(1)
@@ -600,6 +626,22 @@ export default function FinancialReportsPage() {
               </table>
             </div>
           </div>
+          <PaginationBar
+            meta={{
+              current_page: page,
+              last_page: Math.max(1, Math.ceil(uncollectedReport.items.length / perPage)),
+              per_page: perPage,
+              total: uncollectedReport.items.length,
+            }}
+            displayedCount={uncollectedReport.items.slice((page - 1) * perPage, page * perPage).length}
+            itemLabel="tagihan menunggak"
+            onPageChange={setPage}
+            perPage={perPage}
+            onPerPageChange={(nextPerPage) => {
+              setPerPage(nextPerPage);
+              setPage(1);
+            }}
+          />
         </div>
       ) : activeTab === 'collected' && collectedReport ? (
         <div className="space-y-6">
@@ -653,7 +695,9 @@ export default function FinancialReportsPage() {
                       </td>
                     </tr>
                   ) : (
-                    collectedReport.items.map((item) => (
+                    collectedReport.items
+                      .slice((page - 1) * perPage, page * perPage)
+                      .map((item) => (
                       <tr key={item.id} className="hover:bg-slate-50/60">
                         <td className="py-3.5 px-5">
                           <span className="font-mono font-bold text-slate-900 block">
@@ -693,6 +737,22 @@ export default function FinancialReportsPage() {
               </table>
             </div>
           </div>
+          <PaginationBar
+            meta={{
+              current_page: page,
+              last_page: Math.max(1, Math.ceil(collectedReport.items.length / perPage)),
+              per_page: perPage,
+              total: collectedReport.items.length,
+            }}
+            displayedCount={collectedReport.items.slice((page - 1) * perPage, page * perPage).length}
+            itemLabel="pembayaran"
+            onPageChange={setPage}
+            perPage={perPage}
+            onPerPageChange={(nextPerPage) => {
+              setPerPage(nextPerPage);
+              setPage(1);
+            }}
+          />
         </div>
       ) : null}
     </div>

@@ -10,6 +10,7 @@ import { BillingBulkModal } from '@/components/admin/BillingBulkModal';
 import { BillingTarget, BillingTemplate } from '@/lib/types';
 import { apiRequest } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
+import { PaginationBar } from '@/components/ui/PaginationBar';
 import {
   FileText,
   History,
@@ -40,6 +41,8 @@ export default function BillingCenterPage() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [activeFilter, setActiveFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [page, setPage] = useState<number>(1);
+  const [perPage, setPerPage] = useState<number>(20);
 
   // Modals state
   const [previewTarget, setPreviewTarget] = useState<BillingTarget | null>(null);
@@ -169,14 +172,36 @@ export default function BillingCenterPage() {
 
       {/* Target Table List */}
       <BillingTargetList
-        targets={targets}
+        targets={targets.slice((page - 1) * perPage, page * perPage)}
         isLoading={isLoading}
         onOpenPreview={handleOpenPreview}
         onBulkSend={handleBulkSend}
         searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
+        onSearchChange={(q) => {
+          setSearchQuery(q);
+          setPage(1);
+        }}
         onMarkPaid={handleMarkPaid}
       />
+
+      {!isLoading && (
+        <PaginationBar
+          meta={{
+            current_page: page,
+            last_page: Math.max(1, Math.ceil(targets.length / perPage)),
+            per_page: perPage,
+            total: targets.length,
+          }}
+          displayedCount={targets.slice((page - 1) * perPage, page * perPage).length}
+          itemLabel="target penagihan"
+          onPageChange={setPage}
+          perPage={perPage}
+          onPerPageChange={(nextPerPage) => {
+            setPerPage(nextPerPage);
+            setPage(1);
+          }}
+        />
+      )}
 
       {/* Preview Modal */}
       <BillingPreviewModal
