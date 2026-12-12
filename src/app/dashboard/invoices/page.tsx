@@ -47,7 +47,7 @@ export default function InvoicesManagementPage() {
   // Fetch Active Tenancies for creation select
   const { data: tenanciesData } = useQuery<{ data: Tenancy[] }>({
     queryKey: ['active-tenancies'],
-    queryFn: () => apiRequest<{ data: Tenancy[] }>('admin/tenancies?status=aktif'),
+    queryFn: () => apiRequest<{ data: Tenancy[] }>('admin/tenancies?status=aktif&per_page=200'),
   });
 
   const invoices = invoicesData?.data || [];

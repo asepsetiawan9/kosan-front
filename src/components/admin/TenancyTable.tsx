@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Users, Phone, FileText, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
+import { Users, Phone, FileText, LogOut, ShieldCheck, Trash2, Edit2 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -13,6 +13,7 @@ interface TenancyTableProps {
   tenancies: Tenancy[];
   isLoading: boolean;
   onCheckout: (tenancy: Tenancy) => void;
+  onEditTenancy?: (tenancy: Tenancy) => void;
   onViewDocuments?: (tenancy: Tenancy) => void;
   onDeleteTenancy?: (tenancy: Tenancy) => void;
 }
@@ -21,6 +22,7 @@ export const TenancyTable: React.FC<TenancyTableProps> = ({
   tenancies,
   isLoading,
   onCheckout,
+  onEditTenancy,
   onViewDocuments,
   onDeleteTenancy,
 }) => {
@@ -148,6 +150,18 @@ export const TenancyTable: React.FC<TenancyTableProps> = ({
                       <FileText className="w-3.5 h-3.5" />
                       <span>Kontrak</span>
                     </Link>
+
+                    {onEditTenancy && (
+                      <button
+                        type="button"
+                        onClick={() => onEditTenancy(t)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 hover:border-teal-300 hover:text-teal-700 text-xs font-semibold transition-colors mr-2 shadow-xs cursor-pointer"
+                        title="Edit Data Penyewa"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+                    )}
 
                     {t.status === 'aktif' ? (
                       <Button

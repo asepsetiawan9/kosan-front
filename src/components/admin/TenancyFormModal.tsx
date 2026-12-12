@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Button } from '@/components/ui/Button';
 import { WaNumberInput } from '@/components/ui/WaNumberInput';
-import { Room } from '@/lib/types';
+import { Room, Tenancy } from '@/lib/types';
 import { formatRupiah } from '@/lib/api';
 
 const optionalNumber = z.preprocess(
@@ -57,6 +57,7 @@ interface TenancyFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   availableRooms: Room[];
+  editingTenancy?: Tenancy | null;
   onSubmit: (values: TenancyFormValues) => Promise<void> | void;
   errorMessage: string | null;
 }
@@ -65,6 +66,7 @@ export const TenancyFormModal: React.FC<TenancyFormModalProps> = ({
   isOpen,
   onClose,
   availableRooms,
+  editingTenancy,
   onSubmit,
   errorMessage,
 }) => {
@@ -106,24 +108,43 @@ export const TenancyFormModal: React.FC<TenancyFormModalProps> = ({
       setDocumentFile(null);
       setRoomDropdownOpen(false);
       setRoomSearch('');
-      reset({
-        billing_due_day: 1,
-        deposit_amount: 0,
-        create_first_invoice: true,
-        start_date: new Date().toISOString().split('T')[0],
-        tenant_name: '',
-        tenant_phone: '',
-        tenant_email: '',
-        tenant_nik: '',
-        tenant_birth_date: '',
-        tenant_address: '',
-        tenant_occupation: '',
-        tenant_workplace: '',
-        document_type: 'ktp',
-        room_id: '',
-      });
+      if (editingTenancy) {
+        reset({
+          billing_due_day: editingTenancy.billing_due_day || 1,
+          deposit_amount: Number(editingTenancy.deposit_amount ?? 0),
+          create_first_invoice: false,
+          start_date: editingTenancy.start_date || new Date().toISOString().split('T')[0],
+          tenant_name: editingTenancy.tenant_name || '',
+          tenant_phone: editingTenancy.tenant_phone || '',
+          tenant_email: editingTenancy.tenant_email || '',
+          tenant_nik: editingTenancy.tenant_nik || '',
+          tenant_birth_date: editingTenancy.tenant_birth_date || '',
+          tenant_address: editingTenancy.tenant_address || '',
+          tenant_occupation: editingTenancy.tenant_occupation || '',
+          tenant_workplace: editingTenancy.tenant_workplace || '',
+          document_type: (editingTenancy.document_type as TenancyFormValues['document_type']) || 'ktp',
+          room_id: editingTenancy.room_id || '',
+        });
+      } else {
+        reset({
+          billing_due_day: 1,
+          deposit_amount: 0,
+          create_first_invoice: true,
+          start_date: new Date().toISOString().split('T')[0],
+          tenant_name: '',
+          tenant_phone: '',
+          tenant_email: '',
+          tenant_nik: '',
+          tenant_birth_date: '',
+          tenant_address: '',
+          tenant_occupation: '',
+          tenant_workplace: '',
+          document_type: 'ktp',
+          room_id: '',
+        });
+      }
     }
-  }, [isOpen, reset]);
+  }, [isOpen, editingTenancy, reset]);
 
   useEffect(() => {
     if (!roomDropdownOpen) return;
@@ -147,10 +168,18 @@ export const TenancyFormModal: React.FC<TenancyFormModalProps> = ({
     };
   }, [roomDropdownOpen]);
 
-  const unoccupiedRooms = useMemo(
-    () => availableRooms.filter((room) => room.status === 'kosong'),
-    [availableRooms]
-  );
+  const unoccupiedRooms = useMemo(() => {
+    const emptyRooms = availableRooms.filter((room) => room.status === 'kosong');
+    if (
+      editingTenancy?.room &&
+      !emptyRooms.some((r) => r.id === editingTenancy.room!.id)
+    ) {
+      return [editingTenancy.room, ...emptyRooms];
+    }
+    return emptyRooms;
+  }, [availableRooms, editingTenancy]);
+
+  const canChangeRoom = !editingTenancy || editingTenancy.status === 'aktif';
 
   const filteredRooms = useMemo(() => {
     const q = roomSearch.trim().toLowerCase();
@@ -185,8 +214,12 @@ export const TenancyFormModal: React.FC<TenancyFormModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Registrasi Penyewa Baru"
-      description="Pilih unit kamar dan isi kelengkapan profil penghuni untuk aktivasi sewa"
+      title={editingTenancy ? `Edit Penyewa — ${editingTenancy.tenant_name}` : 'Registrasi Penyewa Baru'}
+      description={
+        editingTenancy
+          ? 'Perbarui profil penyewa, jadwal jatuh tempo, atau pindah unit kamar kosong'
+          : 'Pilih unit kamar dan isi kelengkapan profil penghuni untuk aktivasi sewa'
+      }
       maxWidth="lg"
     >
       <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4 max-h-[75vh] overflow-y-auto pr-1">
@@ -204,9 +237,12 @@ export const TenancyFormModal: React.FC<TenancyFormModalProps> = ({
           <div className="relative">
             <button
               type="button"
-              onClick={() => setRoomDropdownOpen((prev) => !prev)}
+              disabled={!canChangeRoom}
+              onClick={() => canChangeRoom && setRoomDropdownOpen((prev) => !prev)}
               aria-expanded={roomDropdownOpen}
               className={`w-full rounded-xl border bg-white px-3.5 py-2.5 pr-16 text-left text-sm transition-all flex items-center justify-between focus:outline-none focus:ring-4 focus:ring-teal-500/10 ${
+                !canChangeRoom ? 'bg-slate-50 text-slate-500 cursor-not-allowed' : ''
+              } ${
                 errors.room_id
                   ? 'border-rose-300 focus:border-rose-500 focus:ring-rose-500/10'
                   : 'border-slate-200 focus:border-teal-600'
@@ -219,7 +255,7 @@ export const TenancyFormModal: React.FC<TenancyFormModalProps> = ({
               </span>
             </button>
             <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
-              {selectedRoom && (
+              {selectedRoom && canChangeRoom && (
                 <button
                   type="button"
                   onClick={(e) => {
@@ -404,7 +440,11 @@ export const TenancyFormModal: React.FC<TenancyFormModalProps> = ({
                 <label className="flex-1 flex items-center gap-2 px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl cursor-pointer hover:border-teal-500 transition truncate">
                   <Upload className="w-3.5 h-3.5 text-teal-600 shrink-0" />
                   <span className="truncate text-slate-600">
-                    {documentFile ? documentFile.name : 'Pilih file dokumen...'}
+                    {documentFile
+                      ? documentFile.name
+                      : editingTenancy?.document_original_name
+                      ? `Tersimpan: ${editingTenancy.document_original_name}`
+                      : 'Pilih file dokumen...'}
                   </span>
                   <input
                     type="file"
@@ -460,18 +500,20 @@ export const TenancyFormModal: React.FC<TenancyFormModalProps> = ({
           })}
         />
 
-        <div className="p-3.5 rounded-xl bg-teal-50/70 border border-teal-200/70 flex items-start gap-3">
-          <input
-            type="checkbox"
-            id="create_first_invoice"
-            className="mt-1 w-4 h-4 rounded text-teal-600 focus:ring-teal-500 border-slate-300"
-            {...register('create_first_invoice')}
-          />
-          <label htmlFor="create_first_invoice" className="text-xs text-teal-900 cursor-pointer">
-            <span className="font-bold block">Terbitkan Tagihan Pertama Otomatis</span>
-            Sistem akan membuat tagihan sewa bulan ke-1 beserta deposit (jika ada) secara otomatis dalam 1 transaksi database.
-          </label>
-        </div>
+        {!editingTenancy && (
+          <div className="p-3.5 rounded-xl bg-teal-50/70 border border-teal-200/70 flex items-start gap-3">
+            <input
+              type="checkbox"
+              id="create_first_invoice"
+              className="mt-1 w-4 h-4 rounded text-teal-600 focus:ring-teal-500 border-slate-300"
+              {...register('create_first_invoice')}
+            />
+            <label htmlFor="create_first_invoice" className="text-xs text-teal-900 cursor-pointer">
+              <span className="font-bold block">Terbitkan Tagihan Pertama Otomatis</span>
+              Sistem akan membuat tagihan sewa bulan ke-1 beserta deposit (jika ada) secara otomatis dalam 1 transaksi database.
+            </label>
+          </div>
+        )}
 
         <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
           <Button type="button" variant="outline" onClick={onClose}>
@@ -482,7 +524,7 @@ export const TenancyFormModal: React.FC<TenancyFormModalProps> = ({
             isLoading={isSubmitting}
             className="gradient-emerald-glow shadow-emerald-glow cursor-pointer"
           >
-            Simpan & Aktifkan Sewa
+            {editingTenancy ? 'Simpan Perubahan' : 'Simpan & Aktifkan Sewa'}
           </Button>
         </div>
       </form>

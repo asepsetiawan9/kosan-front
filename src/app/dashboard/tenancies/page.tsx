@@ -23,6 +23,7 @@ export default function TenanciesManagementPage() {
   const [perPage, setPerPage] = useState(20);
 
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
+  const [editingTenancy, setEditingTenancy] = useState<Tenancy | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [selectedTenancy, setSelectedTenancy] = useState<Tenancy | null>(null);
@@ -106,6 +107,53 @@ export default function TenanciesManagementPage() {
     },
   });
 
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: TenancyFormValues }) => {
+      if (data.documentFile) {
+        const formData = new FormData();
+        formData.append('_method', 'PUT');
+        formData.append('room_id', data.room_id);
+        formData.append('tenant_name', data.tenant_name);
+        formData.append('tenant_phone', data.tenant_phone);
+        if (data.tenant_email) formData.append('tenant_email', data.tenant_email);
+        if (data.tenant_nik) formData.append('tenant_nik', data.tenant_nik);
+        if (data.tenant_birth_date) formData.append('tenant_birth_date', data.tenant_birth_date);
+        if (data.tenant_address) formData.append('tenant_address', data.tenant_address);
+        if (data.tenant_occupation) formData.append('tenant_occupation', data.tenant_occupation);
+        if (data.tenant_workplace) formData.append('tenant_workplace', data.tenant_workplace);
+        if (data.document_type) formData.append('document_type', data.document_type);
+        formData.append('document', data.documentFile);
+        formData.append('start_date', data.start_date);
+        formData.append('billing_due_day', String(data.billing_due_day));
+        formData.append('deposit_amount', String(data.deposit_amount ?? 0));
+        return apiRequest(`admin/tenancies/${id}`, {
+          method: 'POST',
+          body: formData,
+        });
+      }
+
+      const { documentFile, create_first_invoice, ...cleanData } = data;
+      return apiRequest(`admin/tenancies/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          ...cleanData,
+          deposit_amount: cleanData.deposit_amount ?? 0,
+        }),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tenancies'] });
+      queryClient.invalidateQueries({ queryKey: ['rooms'] });
+      queryClient.invalidateQueries({ queryKey: ['available-rooms'] });
+      setIsRegisterOpen(false);
+      setEditingTenancy(null);
+      setSuccessMessage('Data penyewa berhasil diperbarui.');
+    },
+    onError: (err: unknown) => {
+      setErrorMessage(err instanceof Error ? err.message : 'Gagal memperbarui data penyewa.');
+    },
+  });
+
   const checkoutMutation = useMutation({
     mutationFn: (data: CheckoutFormValues) =>
       apiRequest(`admin/tenancies/${selectedTenancy?.id}/checkout`, {
@@ -143,6 +191,13 @@ export default function TenanciesManagementPage() {
   });
 
   const openRegisterModal = () => {
+    setEditingTenancy(null);
+    setErrorMessage(null);
+    setIsRegisterOpen(true);
+  };
+
+  const openEditModal = (tenancy: Tenancy) => {
+    setEditingTenancy(tenancy);
     setErrorMessage(null);
     setIsRegisterOpen(true);
   };
@@ -155,7 +210,11 @@ export default function TenanciesManagementPage() {
 
   const onRegister = async (values: TenancyFormValues) => {
     setErrorMessage(null);
-    await registerMutation.mutateAsync(values);
+    if (editingTenancy) {
+      await updateMutation.mutateAsync({ id: editingTenancy.id, data: values });
+    } else {
+      await registerMutation.mutateAsync(values);
+    }
   };
 
   const onCheckout = async (values: CheckoutFormValues) => {
@@ -246,6 +305,7 @@ export default function TenanciesManagementPage() {
         tenancies={tenancies}
         isLoading={isLoading}
         onCheckout={openCheckoutModal}
+        onEditTenancy={openEditModal}
         onViewDocuments={(t) => setSelectedTenantDocs({ isOpen: true, tenancy: t })}
         onDeleteTenancy={(t) => {
           setDeleteError(null);
@@ -265,11 +325,15 @@ export default function TenanciesManagementPage() {
         }}
       />
 
-      {/* Modal Registrasi Penyewa Component */}
+      {/* Modal Registrasi / Edit Penyewa Component */}
       <TenancyFormModal
         isOpen={isRegisterOpen}
-        onClose={() => setIsRegisterOpen(false)}
+        onClose={() => {
+          setIsRegisterOpen(false);
+          setEditingTenancy(null);
+        }}
         availableRooms={availableRooms}
+        editingTenancy={editingTenancy}
         onSubmit={onRegister}
         errorMessage={errorMessage}
       />

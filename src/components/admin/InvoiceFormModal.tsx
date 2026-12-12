@@ -40,10 +40,21 @@ interface InvoiceFormModalProps {
 }
 
 const addDays = (dateStr: string, days: number): string => {
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return '';
-  d.setDate(d.getDate() + days);
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return '';
+  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().split('T')[0];
+};
+
+const computeDueDateForPeriod = (period: string, billingDueDay?: number): string => {
+  const match = /^(\d{4})-(\d{2})$/.exec(period);
+  if (!match) return '';
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const safeDay = Math.min(Math.max(Number(billingDueDay || 1), 1), daysInMonth);
+  return `${match[1]}-${match[2]}-${String(safeDay).padStart(2, '0')}`;
 };
 
 export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
@@ -121,12 +132,76 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
     0
   );
 
+  const handleTenancyChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const tenancyId = e.target.value;
+    setValue('tenancy_id', tenancyId, { shouldValidate: true });
+
+    const tenancy = activeTenancies.find((t) => t.id === tenancyId);
+    if (!tenancy || editingInvoice) return;
+
+    const currentPeriod = watch('period') || new Date().toISOString().slice(0, 7);
+    const due1 = computeDueDateForPeriod(currentPeriod, tenancy.billing_due_day);
+    if (due1) {
+      setValue('due_date', due1, { shouldValidate: true });
+      setValue('due_date_2', addDays(due1, 3));
+      setValue('due_date_3', addDays(due1, 7));
+    }
+
+    const currentItems = watch('items') || [];
+    if (currentItems.length > 0 && currentItems[0].item_type === 'sewa') {
+      const roomPrice = Number(tenancy.room?.base_price || 0);
+      if (roomPrice > 0) {
+        setValue('items.0.amount', roomPrice, { shouldValidate: true });
+      }
+      setValue(
+        'items.0.description',
+        `Biaya Sewa Kamar ${tenancy.room?.room_number || '-'} Periode ${currentPeriod}`
+      );
+    }
+  };
+
+  const handlePeriodChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const nextPeriod = e.target.value;
+    setValue('period', nextPeriod, { shouldValidate: true });
+
+    if (!/^\d{4}-\d{2}$/.test(nextPeriod)) return;
+
+    const selectedTenancyId = watch('tenancy_id');
+    const tenancy = activeTenancies.find((t) => t.id === selectedTenancyId);
+    const fallbackDay = Number((watch('due_date') || '').split('-')[2]) || 1;
+    const targetDay = tenancy?.billing_due_day ?? fallbackDay;
+    const due1 = computeDueDateForPeriod(nextPeriod, targetDay);
+    if (due1) {
+      setValue('due_date', due1, { shouldValidate: true });
+      setValue('due_date_2', addDays(due1, 3));
+      setValue('due_date_3', addDays(due1, 7));
+    }
+
+    if (!editingInvoice && tenancy) {
+      const currentItems = watch('items') || [];
+      if (
+        currentItems.length > 0 &&
+        currentItems[0].item_type === 'sewa' &&
+        currentItems[0].description.startsWith('Biaya Sewa Kamar')
+      ) {
+        setValue(
+          'items.0.description',
+          `Biaya Sewa Kamar ${tenancy.room?.room_number || '-'} Periode ${nextPeriod}`
+        );
+      }
+    }
+  };
+
   const handleDue1Change = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setValue('due_date', val, { shouldValidate: true });
     if (val) {
       setValue('due_date_2', addDays(val, 3));
       setValue('due_date_3', addDays(val, 7));
+      const derivedPeriod = val.slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(derivedPeriod)) {
+        setValue('period', derivedPeriod, { shouldValidate: true });
+      }
     }
   };
 
@@ -151,6 +226,7 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
             error={errors.tenancy_id?.message}
             disabled={Boolean(editingInvoice)}
             {...register('tenancy_id')}
+            onChange={handleTenancyChange}
           >
             <option value="">-- Pilih Penyewa / Kamar --</option>
             {activeTenancies.map((t) => (
@@ -172,6 +248,7 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
             type="month"
             error={errors.period?.message}
             {...register('period')}
+            onChange={handlePeriodChange}
           />
         </div>
 
