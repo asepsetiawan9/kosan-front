@@ -50,10 +50,10 @@ export default function TenanciesManagementPage() {
     },
   });
 
-  // Fetch All Rooms
+  // Fetch Available (Unoccupied) Rooms
   const { data: roomsData } = useQuery<{ data: Room[] }>({
     queryKey: ['available-rooms'],
-    queryFn: () => apiRequest<{ data: Room[] }>('admin/rooms?all=1'),
+    queryFn: () => apiRequest<{ data: Room[] }>('admin/rooms?all=1&status=kosong'),
   });
 
   const tenancies = tenanciesData?.data || [];

@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { Upload, X } from 'lucide-react';
+import { Check, ChevronDown, Search, Upload, X } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
@@ -69,6 +69,10 @@ export const TenancyFormModal: React.FC<TenancyFormModalProps> = ({
   errorMessage,
 }) => {
   const [documentFile, setDocumentFile] = useState<File | null>(null);
+  const [roomDropdownOpen, setRoomDropdownOpen] = useState(false);
+  const [roomSearch, setRoomSearch] = useState('');
+  const roomPickerRef = useRef<HTMLDivElement>(null);
+  const roomSearchInputRef = useRef<HTMLInputElement>(null);
 
   const {
     register,
@@ -100,6 +104,8 @@ export const TenancyFormModal: React.FC<TenancyFormModalProps> = ({
   React.useEffect(() => {
     if (isOpen) {
       setDocumentFile(null);
+      setRoomDropdownOpen(false);
+      setRoomSearch('');
       reset({
         billing_due_day: 1,
         deposit_amount: 0,
@@ -118,6 +124,54 @@ export const TenancyFormModal: React.FC<TenancyFormModalProps> = ({
       });
     }
   }, [isOpen, reset]);
+
+  useEffect(() => {
+    if (!roomDropdownOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (roomPickerRef.current && !roomPickerRef.current.contains(event.target as Node)) {
+        setRoomDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setRoomDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    const timer = window.setTimeout(() => roomSearchInputRef.current?.focus(), 0);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.clearTimeout(timer);
+    };
+  }, [roomDropdownOpen]);
+
+  const unoccupiedRooms = useMemo(
+    () => availableRooms.filter((room) => room.status === 'kosong'),
+    [availableRooms]
+  );
+
+  const filteredRooms = useMemo(() => {
+    const q = roomSearch.trim().toLowerCase();
+    if (!q) return unoccupiedRooms;
+    return unoccupiedRooms.filter((room) => {
+      const haystacks = [
+        room.room_number,
+        room.name,
+        room.type,
+        room.property?.name,
+        room.property?.city,
+      ];
+      return haystacks.some((val) => val && val.toLowerCase().includes(q));
+    });
+  }, [unoccupiedRooms, roomSearch]);
+
+  const selectedRoomId = watch('room_id');
+  const selectedRoom = useMemo(
+    () => unoccupiedRooms.find((room) => room.id === selectedRoomId) || null,
+    [unoccupiedRooms, selectedRoomId]
+  );
 
   const handleFormSubmit = async (values: TenancyFormValues) => {
     await onSubmit({
@@ -142,18 +196,122 @@ export const TenancyFormModal: React.FC<TenancyFormModalProps> = ({
           </div>
         )}
 
-        <Select
-          label="Pilih Unit Kamar *"
-          error={errors.room_id?.message}
-          {...register('room_id')}
-        >
-          <option value="">-- Pilih Unit Kamar --</option>
-          {availableRooms.map((room) => (
-            <option key={room.id} value={room.id}>
-              Kamar {room.room_number} ({room.type.toUpperCase()}) — {formatRupiah(room.base_price)}/bln
-            </option>
-          ))}
-        </Select>
+        <div ref={roomPickerRef} className="relative flex flex-col gap-1.5">
+          <label className="text-xs font-semibold text-slate-700 tracking-wide">
+            Pilih Unit Kamar *
+          </label>
+          <input type="hidden" {...register('room_id')} />
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setRoomDropdownOpen((prev) => !prev)}
+              aria-expanded={roomDropdownOpen}
+              className={`w-full rounded-xl border bg-white px-3.5 py-2.5 pr-16 text-left text-sm transition-all flex items-center justify-between focus:outline-none focus:ring-4 focus:ring-teal-500/10 ${
+                errors.room_id
+                  ? 'border-rose-300 focus:border-rose-500 focus:ring-rose-500/10'
+                  : 'border-slate-200 focus:border-teal-600'
+              }`}
+            >
+              <span className={selectedRoom ? 'text-slate-900 font-medium truncate' : 'text-slate-400'}>
+                {selectedRoom
+                  ? `Kamar ${selectedRoom.room_number}${selectedRoom.property?.name ? ` • ${selectedRoom.property.name}` : ''} (${selectedRoom.type.toUpperCase()}) — ${formatRupiah(selectedRoom.base_price)}/bln`
+                  : '-- Pilih Unit Kamar Kosong --'}
+              </span>
+            </button>
+            <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+              {selectedRoom && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setValue('room_id', '', { shouldValidate: true });
+                  }}
+                  title="Hapus pilihan kamar"
+                  className="p-1 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <ChevronDown
+                className={`w-4 h-4 text-slate-400 pointer-events-none transition-transform ${
+                  roomDropdownOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </div>
+          </div>
+
+          {roomDropdownOpen && (
+            <div className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden">
+              <div className="p-2 border-b border-slate-100 bg-slate-50/70">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    ref={roomSearchInputRef}
+                    type="text"
+                    value={roomSearch}
+                    onChange={(e) => setRoomSearch(e.target.value)}
+                    placeholder="Cari nomor kamar, nama properti, atau tipe..."
+                    className="w-full pl-9 pr-8 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20"
+                  />
+                  {roomSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setRoomSearch('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+                <p className="mt-1.5 px-1 text-[11px] text-slate-500">
+                  Menampilkan {filteredRooms.length} dari {unoccupiedRooms.length} unit kamar yang belum terisi
+                </p>
+              </div>
+
+              <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
+                {filteredRooms.length === 0 ? (
+                  <div className="px-4 py-6 text-center text-xs text-slate-500">
+                    {unoccupiedRooms.length === 0
+                      ? 'Semua unit kamar sedang terisi atau tidak tersedia.'
+                      : `Tidak ada unit kamar kosong yang cocok dengan "${roomSearch}".`}
+                  </div>
+                ) : (
+                  filteredRooms.map((room) => {
+                    const isSelected = room.id === selectedRoomId;
+                    return (
+                      <button
+                        key={room.id}
+                        type="button"
+                        onClick={() => {
+                          setValue('room_id', room.id, { shouldValidate: true });
+                          setRoomDropdownOpen(false);
+                        }}
+                        className={`w-full px-3.5 py-2.5 text-left text-xs flex items-center justify-between gap-2 transition-colors ${
+                          isSelected ? 'bg-teal-50 text-teal-900' : 'hover:bg-slate-50 text-slate-700'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-900 truncate">
+                            Kamar {room.room_number}
+                            {room.name ? ` — ${room.name}` : ''}
+                          </div>
+                          <div className="text-[11px] text-slate-500 truncate">
+                            {room.property?.name || 'Tanpa Properti'} • {room.type.toUpperCase()} • {formatRupiah(room.base_price)}/bln
+                          </div>
+                        </div>
+                        {isSelected && <Check className="w-4 h-4 text-teal-600 shrink-0" />}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+
+          {errors.room_id?.message && (
+            <span className="text-[11px] font-medium text-rose-500">{errors.room_id.message}</span>
+          )}
+        </div>
 
         <Input
           label="Nama Lengkap Penyewa *"
