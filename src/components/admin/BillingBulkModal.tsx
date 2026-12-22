@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { apiRequest } from '@/lib/api';
@@ -32,65 +33,52 @@ export const BillingBulkModal: React.FC<BillingBulkModalProps> = ({
   templates,
   onFinished,
 }) => {
+  const defaultTemplateId =
+    (templates.find((t) => t.key === 'tagihan_bulanan') || templates[0])?.id || '';
+
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
-  const [links, setLinks] = useState<BulkLinkItem[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
   const [openedIds, setOpenedIds] = useState<string[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (isOpen && selectedTenancyIds.length > 0) {
-      const defaultTpl =
-        templates.find((t) => t.key === 'tagihan_bulanan') || templates[0];
-      if (defaultTpl) {
-        setSelectedTemplateId(defaultTpl.id);
-        fetchBulkLinks(defaultTpl.id);
-      }
-    }
-  }, [isOpen, selectedTenancyIds, templates]);
+  const effectiveTemplateId = selectedTemplateId || defaultTemplateId;
 
-  const fetchBulkLinks = async (templateId: string) => {
-    setIsLoading(true);
-    try {
+  const linksQuery = useQuery<BulkLinkItem[]>({
+    queryKey: ['billing-bulk-links', selectedTenancyIds, effectiveTemplateId],
+    queryFn: async () => {
       const res = await apiRequest<{ data: BulkLinkItem[] }>('admin/billing/bulk-links', {
         method: 'POST',
         body: JSON.stringify({
           tenancy_ids: selectedTenancyIds,
-          template_id: templateId,
+          template_id: effectiveTemplateId,
         }),
       });
-      setLinks(res.data);
-    } catch (err) {
-      console.error('Failed to generate bulk links', err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+      return res.data;
+    },
+    enabled: isOpen && selectedTenancyIds.length > 0 && Boolean(effectiveTemplateId),
+  });
+
+  const links = linksQuery.data ?? [];
+  const isLoading = linksQuery.isLoading || linksQuery.isFetching;
 
   const handleTemplateChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const tplId = e.target.value;
-    setSelectedTemplateId(tplId);
-    fetchBulkLinks(tplId);
+    setSelectedTemplateId(e.target.value);
   };
 
   const handleOpenLink = async (item: BulkLinkItem) => {
-    // 1. Log billing in database
     await apiRequest('admin/billing/log', {
       method: 'POST',
       body: JSON.stringify({
         tenancy_id: item.tenancy_id,
         invoice_id: item.invoice_id,
-        template_id: selectedTemplateId || null,
+        template_id: effectiveTemplateId || null,
         rendered_msg: item.rendered_msg,
         phone_target: item.phone,
         channel: 'wa_web',
       }),
     }).catch((e) => console.warn('Logging bulk billing action warning:', e));
 
-    // 2. Open WhatsApp Web tab
     window.open(item.wa_link, '_blank', 'noopener,noreferrer');
 
-    // 3. Mark as opened
     if (!openedIds.includes(item.tenancy_id)) {
       setOpenedIds((prev) => [...prev, item.tenancy_id]);
     }
@@ -123,7 +111,7 @@ export const BillingBulkModal: React.FC<BillingBulkModalProps> = ({
             Template Pesan:
           </label>
           <select
-            value={selectedTemplateId}
+            value={effectiveTemplateId}
             onChange={handleTemplateChange}
             disabled={isLoading}
             className="w-full sm:w-auto flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-hidden focus:border-emerald-500"

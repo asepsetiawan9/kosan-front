@@ -1,23 +1,20 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { Sparkles, Building2, ArrowRight } from 'lucide-react';
-import { SiteSettings } from '@/lib/types';
+import { useSiteSettings } from '@/components/public/SiteSettingsProvider';
+import { resolveStorageUrl } from '@/lib/api';
+
+const STATS_GRID_COLS: Record<number, string> = {
+  1: 'grid-cols-1',
+  2: 'grid-cols-2',
+  3: 'grid-cols-3',
+  4: 'grid-cols-4',
+};
 
 export const HeroBanner: React.FC = () => {
-  const [settings, setSettings] = useState<SiteSettings | null>(null);
-
-  useEffect(() => {
-    fetch('/api/proxy/public/site-settings')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (json?.data) {
-          setSettings(json.data);
-        }
-      })
-      .catch(() => {});
-  }, []);
+  const settings = useSiteSettings();
 
   const badge = settings?.hero_badge || 'Sistem Sewa Digital Modern & Transparan';
   const title = settings?.hero_title || 'Temukan Kos Nyaman,';
@@ -28,16 +25,19 @@ export const HeroBanner: React.FC = () => {
   const ctaPrimary = settings?.hero_cta_primary || 'Jelajahi Pilihan Properti';
   const ctaSecondary = settings?.hero_cta_secondary || 'Fasilitas Unggulan';
   const heroImage =
-    settings?.hero_image ||
+    resolveStorageUrl(settings?.hero_image) ||
     'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=1000&q=80';
 
-  const stats = settings?.hero_stats && settings.hero_stats.length > 0
-    ? settings.hero_stats
-    : [
-        { value: '100%', label: 'Bebas Calo / Agen' },
-        { value: '24 Jam', label: 'Layanan Tanggap' },
-        { value: 'Resmi', label: 'Kontrak Sewa Digital' },
-      ];
+  const stats =
+    settings?.hero_stats && settings.hero_stats.length > 0
+      ? settings.hero_stats
+      : [
+          { value: '100%', label: 'Bebas Calo / Agen' },
+          { value: '24 Jam', label: 'Layanan Tanggap' },
+          { value: 'Resmi', label: 'Kontrak Sewa Digital' },
+        ];
+
+  const gridColsClass = STATS_GRID_COLS[Math.min(Math.max(stats.length, 1), 4)] || 'grid-cols-3';
 
   const showCard = settings?.hero_card_active ?? true;
   const cardLabel = settings?.hero_card_label || 'Paling Favorit';
@@ -85,7 +85,7 @@ export const HeroBanner: React.FC = () => {
             </div>
 
             {/* Quick Trust Badges */}
-            <div className={`pt-4 grid grid-cols-${Math.min(stats.length, 4)} gap-4 border-t border-slate-200/60 max-w-md text-slate-600`}>
+            <div className={`pt-4 grid ${gridColsClass} gap-4 border-t border-slate-200/60 max-w-md text-slate-600`}>
               {stats.map((st, i) => (
                 <div key={i}>
                   <p className="text-xl sm:text-2xl font-black text-teal-800">{st.value}</p>
@@ -98,6 +98,7 @@ export const HeroBanner: React.FC = () => {
           {/* Right Column: Hero Visual Showcase */}
           <div className="lg:col-span-5 relative">
             <div className="relative mx-auto max-w-md lg:max-w-none rounded-3xl overflow-hidden shadow-xl border-4 border-white bg-slate-100">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={heroImage}
                 alt="Kamar Kos Modern"

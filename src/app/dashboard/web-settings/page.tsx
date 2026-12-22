@@ -20,6 +20,7 @@ import {
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
+import { resolveStorageUrl } from '@/lib/api';
 import { SiteSettings, FeatureItem, HeroStatItem } from '@/lib/types';
 
 const ICON_OPTIONS = [
@@ -98,6 +99,9 @@ export default function WebSettingsPage() {
     contact_phone: '',
     contact_whatsapp: '',
     contact_wa_message: 'Halo Pengelola KosanKu, saya tertarik dengan informasi kamar kos.',
+    billing_bank_name: 'BCA',
+    billing_bank_account_number: '',
+    billing_bank_account_holder: 'Pengelola Kos',
     contact_email: '',
     contact_address: '',
     social_tiktok: '',
@@ -331,8 +335,9 @@ export default function WebSettingsPage() {
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 {settings.site_logo ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
                   <img
-                    src={settings.site_logo}
+                    src={resolveStorageUrl(settings.site_logo)}
                     alt="Logo Situs"
                     className="w-14 h-14 rounded-xl object-cover border border-slate-300 shadow-xs"
                   />
@@ -459,8 +464,9 @@ export default function WebSettingsPage() {
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 {settings.hero_image ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
                   <img
-                    src={settings.hero_image}
+                    src={resolveStorageUrl(settings.hero_image)}
                     alt="Hero Banner"
                     className="w-20 h-14 rounded-xl object-cover border border-slate-300 shadow-xs"
                   />
@@ -598,6 +604,73 @@ export default function WebSettingsPage() {
               </button>
             </div>
 
+            {/* Section Properti, Virtual Tour Video & Layanan Aduan */}
+            <div className="space-y-4 pb-3 border-b border-slate-100">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <Input
+                  label="Badge Section Properti"
+                  value={settings.properties_badge || ''}
+                  onChange={(e) => setSettings({ ...settings, properties_badge: e.target.value })}
+                  placeholder="Gedung & Lokasi"
+                />
+                <Input
+                  label="Judul Section Properti"
+                  value={settings.properties_title || ''}
+                  onChange={(e) => setSettings({ ...settings, properties_title: e.target.value })}
+                  placeholder="Pilihan Properti Hunian Kami"
+                />
+                <Input
+                  label="Sub-judul Section Properti"
+                  value={settings.properties_subtitle || ''}
+                  onChange={(e) => setSettings({ ...settings, properties_subtitle: e.target.value })}
+                  placeholder="Temukan kosan strategis di lokasi idaman Anda..."
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <Input
+                  label="Badge Section Video Virtual Tour"
+                  value={settings.video_badge || ''}
+                  onChange={(e) => setSettings({ ...settings, video_badge: e.target.value })}
+                  placeholder="Virtual Tour Interaktif"
+                />
+                <Input
+                  label="Judul Section Video"
+                  value={settings.video_title || ''}
+                  onChange={(e) => setSettings({ ...settings, video_title: e.target.value })}
+                  placeholder="Rasakan Suasana Hunian Sebelum Berkunjung"
+                />
+                <Input
+                  label="Sub-judul Section Video"
+                  value={settings.video_subtitle || ''}
+                  onChange={(e) => setSettings({ ...settings, video_subtitle: e.target.value })}
+                  placeholder="Lihat langsung tata ruang kamar dan fasilitas..."
+                />
+              </div>
+
+              <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                <div>
+                  <p className="text-xs font-bold text-slate-800">
+                    Section Layanan Aduan Publik di Beranda
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Tampilkan formulir pengaduan langsung tanpa login pada halaman depan.
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={settings.complaint_section_active ?? true}
+                    onChange={(e) =>
+                      setSettings({ ...settings, complaint_section_active: e.target.checked })
+                    }
+                    className="rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                  />
+                  <span>Aktifkan Section Aduan</span>
+                </label>
+              </div>
+            </div>
+
             {/* Judul Section Fasilitas */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Input
@@ -606,14 +679,18 @@ export default function WebSettingsPage() {
                 onChange={(e) => setSettings({ ...settings, features_badge: e.target.value })}
                 placeholder="Kenyamanan Utama"
               />
-              <div className="md:col-span-2">
-                <Input
-                  label="Judul Utama Section Fasilitas"
-                  value={settings.features_title || ''}
-                  onChange={(e) => setSettings({ ...settings, features_title: e.target.value })}
-                  placeholder="Fasilitas Terbaik untuk Pengalaman Tinggal Maksimal"
-                />
-              </div>
+              <Input
+                label="Judul Utama Section Fasilitas"
+                value={settings.features_title || ''}
+                onChange={(e) => setSettings({ ...settings, features_title: e.target.value })}
+                placeholder="Fasilitas Terbaik untuk Pengalaman Tinggal Maksimal"
+              />
+              <Input
+                label="Sub-judul Section Fasilitas"
+                value={settings.features_subtitle || ''}
+                onChange={(e) => setSettings({ ...settings, features_subtitle: e.target.value })}
+                placeholder="Setiap aspek hunian dirawat secara profesional..."
+              />
             </div>
 
             {/* List Kartu Fasilitas */}
@@ -796,6 +873,27 @@ export default function WebSettingsPage() {
               />
             </div>
 
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <Input
+                label="Badge Banner Kontak Bawah"
+                value={settings.contact_badge || ''}
+                onChange={(e) => setSettings({ ...settings, contact_badge: e.target.value })}
+                placeholder="Lokasi Sangat Strategis"
+              />
+              <Input
+                label="Judul Banner Kontak Bawah"
+                value={settings.contact_title || ''}
+                onChange={(e) => setSettings({ ...settings, contact_title: e.target.value })}
+                placeholder="Punya Pertanyaan atau Ingin Survei Kamar?"
+              />
+              <Input
+                label="Sub-judul Banner Kontak Bawah"
+                value={settings.contact_subtitle || ''}
+                onChange={(e) => setSettings({ ...settings, contact_subtitle: e.target.value })}
+                placeholder="Pengelola kami siap membantu menjawab pertanyaan..."
+              />
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Input
                 label="Template Pesan Otomatis Klik WhatsApp"
@@ -809,6 +907,42 @@ export default function WebSettingsPage() {
                 onChange={(e) => setSettings({ ...settings, contact_cta_label: e.target.value })}
                 placeholder="Chat WhatsApp Pengelola"
               />
+            </div>
+
+            {/* Rekening Pembayaran & Penagihan Default */}
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+              <div>
+                <p className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                  Rekening Pembayaran &amp; Penagihan Default
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Digunakan sebagai fallback pada tagihan transfer manual dan placeholder {'{{no_rekening}}'}.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <Input
+                  label="Nama Bank Default"
+                  value={settings.billing_bank_name || ''}
+                  onChange={(e) => setSettings({ ...settings, billing_bank_name: e.target.value })}
+                  placeholder="BCA / Mandiri / BRI"
+                />
+                <Input
+                  label="Nomor Rekening Default"
+                  value={settings.billing_bank_account_number || ''}
+                  onChange={(e) =>
+                    setSettings({ ...settings, billing_bank_account_number: e.target.value })
+                  }
+                  placeholder="1234567890"
+                />
+                <Input
+                  label="Atas Nama Rekening Default"
+                  value={settings.billing_bank_account_holder || ''}
+                  onChange={(e) =>
+                    setSettings({ ...settings, billing_bank_account_holder: e.target.value })
+                  }
+                  placeholder="Pengelola Kos"
+                />
+              </div>
             </div>
 
             <Input

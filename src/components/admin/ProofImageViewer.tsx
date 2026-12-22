@@ -11,6 +11,7 @@ import {
   FileText,
   AlertCircle,
 } from 'lucide-react';
+import { resolveStreamUrl } from '@/lib/api';
 
 interface ProofImageViewerProps {
   isOpen: boolean;
@@ -36,9 +37,11 @@ export const ProofImageViewer: React.FC<ProofImageViewerProps> = ({
   const [scale, setScale] = useState<number>(1);
   const [rotation, setRotation] = useState<number>(0);
 
-  if (!isOpen || !imageUrl) return null;
+  const resolvedImageUrl = resolveStreamUrl(imageUrl);
 
-  const isPdf = mimeType === 'application/pdf' || imageUrl.toLowerCase().includes('.pdf');
+  if (!isOpen || !resolvedImageUrl) return null;
+
+  const isPdf = mimeType === 'application/pdf' || resolvedImageUrl.toLowerCase().includes('.pdf');
 
   const handleZoomIn = () => setScale((prev) => Math.min(prev + 0.25, 3));
   const handleZoomOut = () => setScale((prev) => Math.max(prev - 0.25, 0.5));
@@ -107,7 +110,7 @@ export const ProofImageViewer: React.FC<ProofImageViewerProps> = ({
             )}
 
             <a
-              href={imageUrl}
+              href={resolvedImageUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 shadow-2xs cursor-pointer"
@@ -147,7 +150,7 @@ export const ProofImageViewer: React.FC<ProofImageViewerProps> = ({
                 Pratinjau berkas PDF bukti transfer. Anda dapat membuka atau mengunduh berkas lengkap melalui tombol di bawah.
               </p>
               <a
-                href={imageUrl}
+                href={resolvedImageUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs shadow-md transition-colors"
@@ -160,7 +163,7 @@ export const ProofImageViewer: React.FC<ProofImageViewerProps> = ({
             <div className="relative overflow-hidden flex items-center justify-center max-w-full max-h-[60vh]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={imageUrl}
+                src={resolvedImageUrl}
                 alt="Bukti Transfer"
                 style={{
                   transform: `scale(${scale}) rotate(${rotation}deg)`,

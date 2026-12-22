@@ -11,7 +11,7 @@ import {
   Globe,
   Phone
 } from 'lucide-react';
-import { apiRequest } from '@/lib/api';
+import { apiRequest, formatWaNumber, resolveStorageUrl } from '@/lib/api';
 import { Complaint, ComplaintStatus, PublicComplaint, PublicComplaintStatus } from '@/lib/types';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { PaginationBar, PaginationMeta } from '@/components/ui/PaginationBar';
@@ -135,13 +135,6 @@ export default function AdminComplaintsPage() {
       status: newPublicStatus,
       admin_response: adminResponse,
     });
-  };
-
-  const getFullPhotoUrl = (url?: string | null) => {
-    if (!url) return '';
-    if (url.startsWith('http')) return url;
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8001';
-    return `${apiUrl}${url.startsWith('/') ? '' : '/'}${url}`;
   };
 
   const isLoading = activeTab === 'tenant' ? isLoadingTenant : isLoadingPublic;
@@ -404,9 +397,9 @@ export default function AdminComplaintsPage() {
                       <tr key={comp.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           <p className="font-bold text-slate-900">{comp.reporter_name}</p>
-                          <a 
-                            href={`https://wa.me/${comp.reporter_phone.replace(/\D/g, '')}`} 
-                            target="_blank" 
+                          <a
+                            href={`https://wa.me/${formatWaNumber(comp.reporter_phone)}`}
+                            target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 text-[11px] text-teal-700 font-semibold hover:underline"
                           >
@@ -442,7 +435,7 @@ export default function AdminComplaintsPage() {
                                   className="w-7 h-7 rounded-lg overflow-hidden border border-slate-200 hover:opacity-80 transition-opacity"
                                 >
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img src={getFullPhotoUrl(photoUrl)} alt="Thumbnail" className="w-full h-full object-cover" />
+                                  <img src={resolveStorageUrl(photoUrl)} alt="Thumbnail" className="w-full h-full object-cover" />
                                 </button>
                               ))}
                             </div>
@@ -688,8 +681,9 @@ export default function AdminComplaintsPage() {
               </button>
             </div>
             <div className="p-4 bg-slate-50 flex items-center justify-center max-h-[70vh] overflow-auto">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={getFullPhotoUrl(modalImagePreview)}
+                src={resolveStorageUrl(modalImagePreview)}
                 alt="Foto Bukti Keluhan"
                 className="max-h-[60vh] max-w-full rounded-xl object-contain shadow-sm"
               />

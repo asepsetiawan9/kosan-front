@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Contract } from '@/lib/types';
+import { resolveStreamUrl } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import {
@@ -53,10 +54,10 @@ export default function ContractGeneratorCard({
       if (onUpdated) {
         onUpdated();
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setMessage({
         type: 'error',
-        text: err.message || 'Terjadi kesalahan sistem saat membuat draf kontrak.',
+        text: err instanceof Error ? err.message : 'Terjadi kesalahan sistem saat membuat draf kontrak.',
       });
     } finally {
       setIsGenerating(false);
@@ -64,6 +65,7 @@ export default function ContractGeneratorCard({
   };
 
   const isSigned = contract?.status === 'ditandatangani' || contract?.is_signed;
+  const contractStreamUrl = resolveStreamUrl(contract?.stream_url);
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6">
@@ -112,9 +114,9 @@ export default function ContractGeneratorCard({
             </Button>
           )}
 
-          {contract && (
+          {contract && contractStreamUrl && (
             <a
-              href={contract.stream_url}
+              href={contractStreamUrl}
               target="_blank"
               rel="noreferrer"
               download
@@ -173,21 +175,25 @@ export default function ContractGeneratorCard({
               <span className="font-semibold flex items-center gap-1.5">
                 <FileText className="w-3.5 h-3.5 text-teal-700" /> Lembar Dokumen Kontrak
               </span>
-              <a
-                href={contract.stream_url}
-                target="_blank"
-                rel="noreferrer"
-                className="text-teal-700 hover:text-teal-800 font-medium inline-flex items-center gap-1"
-              >
-                Buka Tab Penuh <ExternalLink className="w-3 h-3" />
-              </a>
+              {contractStreamUrl && (
+                <a
+                  href={contractStreamUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-teal-700 hover:text-teal-800 font-medium inline-flex items-center gap-1"
+                >
+                  Buka Tab Penuh <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
             </div>
             <div className="w-full h-[500px]">
-              <iframe
-                src={`${contract.stream_url}#toolbar=0`}
-                className="w-full h-full border-none"
-                title="Preview Kontrak"
-              />
+              {contractStreamUrl && (
+                <iframe
+                  src={`${contractStreamUrl}#toolbar=0`}
+                  className="w-full h-full border-none"
+                  title="Preview Kontrak"
+                />
+              )}
             </div>
           </div>
         </div>

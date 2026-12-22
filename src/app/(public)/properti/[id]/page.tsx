@@ -1,30 +1,26 @@
 'use client';
 
-import React, { useState, useEffect, use } from 'react';
+import React, { useState, useEffect, useCallback, use } from 'react';
 import Link from 'next/link';
 import {
-  ArrowLeft,
   Building2,
   MapPin,
   ShieldCheck,
   CheckCircle2,
-  Calendar,
   Sparkles,
-  Wifi,
-  Phone,
-  Mail,
   Home,
-  Layers,
   DoorClosed,
   Search,
 } from 'lucide-react';
 import { Property, Room } from '@/lib/types';
 import { matchesDoorSearch } from '@/lib/doorSearch';
+import { formatWaNumber } from '@/lib/api';
 import { MediaGallery } from '@/components/public/MediaGallery';
 import { GoogleMapsEmbed } from '@/components/public/GoogleMapsEmbed';
 import { PriceRangeDisplay } from '@/components/public/PriceRangeDisplay';
 import { RoomCard } from '@/components/public/RoomCard';
 import { BookingModalForm } from '@/components/public/BookingModalForm';
+import { useSiteSettings } from '@/components/public/SiteSettingsProvider';
 
 export default function PublicPropertyDetailPage({
   params,
@@ -33,45 +29,59 @@ export default function PublicPropertyDetailPage({
 }) {
   const resolvedParams = use(params);
   const propertyId = resolvedParams.id;
+  const siteSettings = useSiteSettings();
 
   const [property, setProperty] = useState<Property | null>(null);
   const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
   const [roomSearch, setRoomSearch] = useState<string>('');
   const [roomTypeFilter, setRoomTypeFilter] = useState<string>('all');
-  const [propertyAssurances, setPropertyAssurances] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch('/api/proxy/public/site-settings')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (json?.data?.property_assurances && Array.isArray(json.data.property_assurances)) {
-          setPropertyAssurances(json.data.property_assurances);
+  const refreshPropertyDetail = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/proxy/public/properties/${propertyId}`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.data) {
+          setProperty(json.data);
         }
-      })
-      .catch(() => {});
-  }, []);
+      }
+    } catch {
+      // Abaikan refresh background error
+    }
+  }, [propertyId]);
 
   useEffect(() => {
+    let active = true;
+
     const fetchPropertyDetail = async () => {
-      setIsLoading(true);
-      setError(null);
       try {
         const res = await fetch(`/api/proxy/public/properties/${propertyId}`);
         if (!res.ok) {
           throw new Error('Properti tidak ditemukan atau terjadi kesalahan.');
         }
         const json = await res.json();
-        setProperty(json.data);
-      } catch (err: any) {
-        setError(err.message || 'Gagal memuat detail properti');
+        if (active) {
+          setProperty(json.data);
+          setError(null);
+        }
+      } catch (err: unknown) {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Gagal memuat detail properti');
+        }
       } finally {
-        setIsLoading(false);
+        if (active) {
+          setIsLoading(false);
+        }
       }
     };
 
     fetchPropertyDetail();
+
+    return () => {
+      active = false;
+    };
   }, [propertyId]);
 
   if (isLoading) {
@@ -118,6 +128,14 @@ export default function PublicPropertyDetailPage({
       !roomSearch.trim() || matchesDoorSearch(`${room.room_number} ${room.name}`, roomSearch);
     return matchesType && matchesSearch;
   });
+
+  const propertyAssurances = siteSettings?.property_assurances || [];
+  const rawContactPhone =
+    property.owner_phone || siteSettings?.contact_whatsapp || siteSettings?.contact_phone || '';
+  const waNumber = formatWaNumber(property.owner_phone || siteSettings?.contact_whatsapp);
+  const waText = encodeURIComponent(
+    `Halo Pengelola ${property.name}, saya tertarik untuk menanyakan informasi kamar dan survei lokasi.`
+  );
 
   return (
     <div className="min-h-screen bg-slate-50/60 pb-20 pt-6 sm:pt-8">
@@ -186,7 +204,7 @@ export default function PublicPropertyDetailPage({
               <div className="p-3.5 rounded-xl bg-teal-50/60 border border-teal-100">
                 <span className="block text-xs text-teal-600 font-medium">Pengelola Resmi</span>
                 <span className="text-sm font-bold text-teal-900 mt-1 block truncate">
-                  {property.owner_name}
+                  {property.owner_name || siteSettings?.site_name || 'Anugrah Cikarang Group'}
                 </span>
               </div>
               <div className="col-span-2 sm:col-span-1 p-3.5 rounded-xl bg-slate-50 border border-slate-100">
@@ -231,7 +249,7 @@ export default function PublicPropertyDetailPage({
                     </h3>
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Pilihan seluruh unit kamar di properti ini dengan berbagai fasilitas dan kenyamanan.
+                    Pilihan seluruh unit kamar tersedia di properti ini dengan berbagai fasilitas dan kenyamanan.
                   </p>
                 </div>
                 <span className="text-xs font-semibold px-3 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200 self-start sm:self-auto">
@@ -269,7 +287,7 @@ export default function PublicPropertyDetailPage({
                 <div className="p-8 rounded-2xl bg-white border border-slate-200 text-center space-y-2">
                   <DoorClosed className="w-10 h-10 text-slate-300 mx-auto" />
                   <p className="text-sm font-semibold text-slate-700">
-                    Belum ada data unit kamar yang terdaftar di properti ini.
+                    Belum ada data unit kamar tersedia yang terdaftar di properti ini.
                   </p>
                   <p className="text-xs text-slate-500">
                     Silakan hubungi pengelola untuk menanyakan informasi ketersediaan atau jadwal survei.
@@ -315,6 +333,7 @@ export default function PublicPropertyDetailPage({
                 latitude={property.latitude}
                 longitude={property.longitude}
                 address={property.address}
+                city={property.city}
                 propertyName={property.name}
               />
             </div>
@@ -324,15 +343,20 @@ export default function PublicPropertyDetailPage({
           <div className="space-y-6 lg:sticky lg:top-24">
             <div className="p-6 rounded-3xl bg-white border border-slate-200/90 shadow-lg space-y-6">
               <div>
-                <span className="text-xs uppercase tracking-wider text-slate-400 font-semibold">
+                <span className="text-xs uppercase tracking-wider text-slate-400 font-semibold block mb-0.5">
                   Mulai Dari
                 </span>
-                <PriceRangeDisplay minPrice={property.min_price} maxPrice={property.max_price} size="lg" />
+                <PriceRangeDisplay
+                  minPrice={property.min_price}
+                  maxPrice={property.max_price}
+                  size="lg"
+                  showPrefix={false}
+                />
               </div>
 
               <div className="space-y-3 pt-4 border-t border-slate-100 text-xs text-slate-600">
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Total Unit:</span>
+                  <span className="text-slate-400">Kamar Tersedia:</span>
                   <span className="font-semibold text-slate-800">
                     {allRooms.length} Kamar
                   </span>
@@ -343,18 +367,20 @@ export default function PublicPropertyDetailPage({
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-slate-400">Kontak Pengelola:</span>
-                  <span className="font-semibold text-slate-800">{property.owner_phone || '-'}</span>
+                  <span className="font-semibold text-slate-800">{rawContactPhone || '-'}</span>
                 </div>
               </div>
 
-              <a
-                href={`https://wa.me/${property.owner_phone ? property.owner_phone.replace(/^0/, '62').replace(/\D/g, '') : '6281234567890'}?text=${encodeURIComponent(`Halo Pengelola ${property.name}, saya tertarik untuk menanyakan informasi kamar dan survei lokasi.`)}`}
-                target="_blank"
-                rel="noreferrer"
-                className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-bold text-xs sm:text-sm text-center block shadow-lg hover:shadow-xl transition-all"
-              >
-                Tanya Pengelola via WhatsApp
-              </a>
+              {waNumber && (
+                <a
+                  href={`https://wa.me/${waNumber}?text=${waText}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-bold text-xs sm:text-sm text-center block shadow-lg hover:shadow-xl transition-all"
+                >
+                  Tanya Pengelola via WhatsApp
+                </a>
+              )}
 
               {property.tiktok_url && (
                 <a
@@ -396,7 +422,7 @@ export default function PublicPropertyDetailPage({
           isOpen={!!selectedRoom}
           onClose={() => setSelectedRoom(null)}
           onSuccess={() => {
-            setSelectedRoom(null);
+            refreshPropertyDetail();
           }}
         />
       )}

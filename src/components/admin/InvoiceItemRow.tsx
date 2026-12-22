@@ -5,11 +5,12 @@ import { UseFormRegister, FieldErrors } from 'react-hook-form';
 import { Trash2 } from 'lucide-react';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import type { InvoiceFormValues } from '@/components/admin/InvoiceFormModal';
 
 interface InvoiceItemRowProps {
   index: number;
-  register: UseFormRegister<any>;
-  errors?: FieldErrors<any>;
+  register: UseFormRegister<InvoiceFormValues>;
+  errors?: FieldErrors<InvoiceFormValues>;
   onRemove: (index: number) => void;
   canRemove: boolean;
 }
@@ -21,7 +22,7 @@ export const InvoiceItemRow: React.FC<InvoiceItemRowProps> = ({
   onRemove,
   canRemove,
 }) => {
-  const itemErrors = (errors?.items as any)?.[index];
+  const itemErrors = errors?.items?.[index];
 
   return (
     <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200">

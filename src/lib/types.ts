@@ -262,6 +262,7 @@ export interface Booking {
   expires_at: string;
   created_at: string;
   ktp_preview_url?: string | null;
+  ktp_mime?: string | null;
   room?: {
     id: string;
     room_number: string;

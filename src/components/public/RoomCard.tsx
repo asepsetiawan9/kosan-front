@@ -2,9 +2,9 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { Room } from '@/lib/types';
-import { formatRupiah } from '@/lib/api';
+import { formatRupiah, resolveStorageUrl } from '@/lib/api';
 
 interface RoomCardProps {
   room: Room;
@@ -12,15 +12,17 @@ interface RoomCardProps {
 }
 
 export const RoomCard: React.FC<RoomCardProps> = ({ room, onBook }) => {
+  const firstImage = room.images?.[0];
   const primaryImage =
-    room.primary_image ||
-    (room.images && room.images[0]?.image_path) ||
+    resolveStorageUrl(room.primary_image) ||
+    resolveStorageUrl(firstImage?.url || firstImage?.image_path) ||
     'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=800&q=80';
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-xs hover:shadow-md hover:border-slate-300 transition-all flex flex-col group">
       {/* Thumbnail */}
       <div className="relative h-48 w-full overflow-hidden bg-slate-100">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={primaryImage}
           alt={room.name}

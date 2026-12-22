@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Shield, CheckCircle2, AlertCircle, Save, Loader2 } from 'lucide-react';
 import { clsx } from 'clsx';
 
@@ -15,26 +15,23 @@ export const NikInput: React.FC<NikInputProps> = ({
   onSave,
   disabled = false,
 }) => {
-  const [nik, setNik] = useState(initialValue || '');
+  const baseNik = initialValue || '';
+  const [draft, setDraft] = useState<{ base: string; value: string } | null>(null);
+  const nik = draft && draft.base === baseNik ? draft.value : baseNik;
+
   const [isSaving, setIsSaving] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (initialValue) {
-      setNik(initialValue);
-    }
-  }, [initialValue]);
-
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const rawVal = e.target.value.replace(/[^0-9]/g, '').slice(0, 16);
-    setNik(rawVal);
+    setDraft({ base: baseNik, value: rawVal });
     setError(null);
     setIsSuccess(false);
   };
 
   const isValidLength = nik.length === 16;
-  const isChanged = nik !== (initialValue || '');
+  const isChanged = nik !== baseNik;
 
   const handleSave = async () => {
     if (!isValidLength) {

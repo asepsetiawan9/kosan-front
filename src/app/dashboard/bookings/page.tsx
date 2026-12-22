@@ -35,7 +35,7 @@ export default function AdminBookingsPage() {
 
   // KTP Preview Modal State
   const [ktpModalOpen, setKtpModalOpen] = useState(false);
-  const [ktpModalData, setKtpModalData] = useState<{ url: string; name: string } | null>(null);
+  const [ktpModalData, setKtpModalData] = useState<{ url: string; name: string; mime?: string | null } | null>(null);
 
   // Fetch Bookings
   const { data: bookingsData, isLoading, error } = useQuery<{ data: Booking[]; meta?: PaginationMeta }>({
@@ -76,8 +76,8 @@ export default function AdminBookingsPage() {
       setApproveConfirmBooking(null);
       setDetailBooking(null);
     },
-    onError: (err: any) => {
-      setActionError(err.message);
+    onError: (err: unknown) => {
+      setActionError(err instanceof Error ? err.message : 'Gagal menyetujui permohonan booking.');
     },
   });
 
@@ -85,10 +85,14 @@ export default function AdminBookingsPage() {
   const rejectMutation = useMutation({
     mutationFn: async ({ bookingId, reason }: { bookingId: string; reason: string }) => {
       setActionError(null);
+      const trimmedReason = reason.trim();
+      if (!trimmedReason) {
+        throw new Error('Alasan penolakan wajib diisi.');
+      }
       const res = await fetch(`/api/proxy/admin/bookings/${bookingId}/reject`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rejection_reason: reason }),
+        body: JSON.stringify({ reason: trimmedReason }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -101,8 +105,8 @@ export default function AdminBookingsPage() {
       setRejectPromptBooking(null);
       setDetailBooking(null);
     },
-    onError: (err: any) => {
-      setActionError(err.message);
+    onError: (err: unknown) => {
+      setActionError(err instanceof Error ? err.message : 'Gagal menolak permohonan booking.');
     },
   });
 
@@ -132,8 +136,8 @@ export default function AdminBookingsPage() {
         setDetailBooking(res.data);
       }
     },
-    onError: (err: any) => {
-      setActionError(err.message);
+    onError: (err: unknown) => {
+      setActionError(err instanceof Error ? err.message : 'Gagal menyimpan negosiasi harga.');
     },
   });
 
@@ -155,15 +159,15 @@ export default function AdminBookingsPage() {
       setDeletingBooking(null);
       setDetailBooking(null);
     },
-    onError: (err: any) => {
-      setDeleteError(err.message);
+    onError: (err: unknown) => {
+      setDeleteError(err instanceof Error ? err.message : 'Gagal menghapus permohonan booking.');
     },
   });
 
   const bookings = bookingsData?.data || [];
 
-  const handleOpenKtpModal = (url: string, name: string) => {
-    setKtpModalData({ url, name });
+  const handleOpenKtpModal = (url: string, name: string, mime?: string | null) => {
+    setKtpModalData({ url, name, mime });
     setKtpModalOpen(true);
   };
 
@@ -234,8 +238,12 @@ export default function AdminBookingsPage() {
         isLoading={isLoading}
         error={error}
         onSelectBooking={setDetailBooking}
-        onApprove={setApproveConfirmBooking}
+        onApprove={(b) => {
+          setActionError(null);
+          setApproveConfirmBooking(b);
+        }}
         onReject={(b) => {
+          setActionError(null);
           setRejectPromptBooking(b);
           setRejectReason('');
         }}
@@ -261,8 +269,12 @@ export default function AdminBookingsPage() {
       <BookingDetailDrawer
         booking={detailBooking}
         onClose={() => setDetailBooking(null)}
-        onApprove={setApproveConfirmBooking}
+        onApprove={(b) => {
+          setActionError(null);
+          setApproveConfirmBooking(b);
+        }}
         onReject={(b) => {
+          setActionError(null);
           setRejectPromptBooking(b);
           setRejectReason('');
         }}
@@ -278,6 +290,7 @@ export default function AdminBookingsPage() {
         isOpen={ktpModalOpen}
         onClose={() => setKtpModalOpen(false)}
         ktpUrl={ktpModalData?.url || null}
+        ktpMime={ktpModalData?.mime || null}
         tenantName={ktpModalData?.name || ''}
       />
 

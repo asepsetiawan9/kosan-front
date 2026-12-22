@@ -8,6 +8,7 @@ interface GoogleMapsEmbedProps {
   latitude?: number | null;
   longitude?: number | null;
   address?: string | null;
+  city?: string | null;
   propertyName?: string | null;
   className?: string;
   height?: string;
@@ -18,35 +19,50 @@ export function GoogleMapsEmbed({
   latitude,
   longitude,
   address,
+  city,
   propertyName,
   className = '',
   height = 'h-72 sm:h-96',
 }: GoogleMapsEmbedProps) {
-  // Compute external link to Google Maps
+  const fullAddress = useMemo(
+    () => [address, city].filter((v): v is string => Boolean(v && v.trim())).join(', '),
+    [address, city]
+  );
+
   const mapsLink = useMemo(() => {
     if (url) return url;
-    if (latitude && longitude) return `https://maps.google.com/?q=${latitude},${longitude}`;
-    if (address) return `https://maps.google.com/?q=${encodeURIComponent(address)}`;
+    if (latitude != null && longitude != null) {
+      return `https://www.google.com/maps?q=${latitude},${longitude}`;
+    }
+    if (fullAddress) {
+      return `https://www.google.com/maps?q=${encodeURIComponent(fullAddress)}`;
+    }
     return null;
-  }, [url, latitude, longitude, address]);
+  }, [url, latitude, longitude, fullAddress]);
 
-  // Compute embed URL
   const embedUrl = useMemo(() => {
-    if (latitude && longitude) {
-      return `https://maps.google.com/maps?q=${latitude},${longitude}&hl=id&z=15&output=embed`;
+    if (latitude != null && longitude != null) {
+      return `https://www.google.com/maps?q=${latitude},${longitude}&hl=id&z=15&output=embed`;
     }
     if (url) {
-      const coordMatch = url.match(/q=([-\d.]+,[-\d.]+)/) || url.match(/@([-\d.]+),([-\d.]+)/);
+      const coordMatch =
+        url.match(/[?&](?:q|ll)=([-\d.]+,[-\d.]+)/) ||
+        url.match(/@([-\d.]+),([-\d.]+)/) ||
+        url.match(/!3d([-\d.]+)!4d([-\d.]+)/);
       if (coordMatch) {
         const query = coordMatch[2] ? `${coordMatch[1]},${coordMatch[2]}` : coordMatch[1];
-        return `https://maps.google.com/maps?q=${query}&hl=id&z=15&output=embed`;
+        return `https://www.google.com/maps?q=${query}&hl=id&z=15&output=embed`;
+      }
+      const queryMatch = url.match(/[?&]q=([^&]+)/);
+      if (queryMatch?.[1]) {
+        return `https://www.google.com/maps?q=${queryMatch[1]}&hl=id&z=15&output=embed`;
       }
     }
-    if (address) {
-      return `https://maps.google.com/maps?q=${encodeURIComponent(address)}&hl=id&z=14&output=embed`;
+    if (fullAddress) {
+      return `https://www.google.com/maps?q=${encodeURIComponent(fullAddress)}&hl=id&z=15&output=embed`;
     }
     return null;
-  }, [url, latitude, longitude, address]);
+  }, [url, latitude, longitude, fullAddress]);
 
   if (!mapsLink && !embedUrl) {
     return (
@@ -69,9 +85,9 @@ export function GoogleMapsEmbed({
             <h4 className="text-sm font-semibold text-slate-800">
               {propertyName ? `Lokasi ${propertyName}` : 'Peta Lokasi'}
             </h4>
-            {address && (
+            {fullAddress && (
               <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">
-                {address}
+                {fullAddress}
               </p>
             )}
           </div>

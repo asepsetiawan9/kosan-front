@@ -7,6 +7,7 @@ interface PriceRangeDisplayProps {
   maxPrice?: number | null;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
+  showPrefix?: boolean;
 }
 
 export function PriceRangeDisplay({
@@ -14,6 +15,7 @@ export function PriceRangeDisplay({
   maxPrice,
   size = 'md',
   className = '',
+  showPrefix = true,
 }: PriceRangeDisplayProps) {
   const formatRupiah = (val: number) => {
     return new Intl.NumberFormat('id-ID', {
@@ -40,7 +42,7 @@ export function PriceRangeDisplay({
   if (minPrice && (!maxPrice || minPrice === maxPrice)) {
     return (
       <div className={`inline-flex items-baseline gap-1 ${className}`}>
-        <span className="text-xs font-normal text-slate-500">Mulai</span>
+        {showPrefix && <span className="text-xs font-normal text-slate-500">Mulai</span>}
         <span className={`text-teal-700 font-bold ${sizeClasses[size]}`}>
           {formatRupiah(minPrice)}
         </span>

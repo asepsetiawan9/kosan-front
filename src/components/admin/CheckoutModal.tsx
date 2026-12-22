@@ -13,10 +13,7 @@ import { formatRupiah } from '@/lib/api';
 
 export const checkoutSchema = z.object({
   checkout_date: z.string().min(1, 'Tanggal checkout wajib diisi'),
-  deposit_deduction: z.preprocess(
-    (val) => (val === '' || val === null || val === undefined || Number.isNaN(Number(val)) ? 0 : Number(val)),
-    z.number().min(0, 'Potongan tidak boleh negatif')
-  ),
+  deposit_deduction: z.number().min(0, 'Potongan tidak boleh negatif'),
   deduction_reason: z.string().optional(),
   next_room_status: z.enum(['kosong', 'maintenance']),
 });
@@ -45,7 +42,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     reset,
     formState: { errors, isSubmitting },
   } = useForm<CheckoutFormValues>({
-    resolver: zodResolver(checkoutSchema) as any,
+    resolver: zodResolver(checkoutSchema),
     defaultValues: {
       checkout_date: new Date().toISOString().split('T')[0],
       deposit_deduction: 0,
@@ -136,8 +133,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           error={errors.next_room_status?.message}
           {...register('next_room_status')}
         >
-          <option value="kosong">Kembalikan ke 'Kosong' (Siap disewakan)</option>
-          <option value="maintenance">Pindahkan ke 'Perbaikan' (Butuh renovasi/pembersihan)</option>
+          <option value="kosong">Kembalikan ke &apos;Kosong&apos; (Siap disewakan)</option>
+          <option value="maintenance">Pindahkan ke &apos;Perbaikan&apos; (Butuh renovasi/pembersihan)</option>
         </Select>
 
         <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">

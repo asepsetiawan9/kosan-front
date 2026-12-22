@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, use } from 'react';
+import React, { useState, use } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Plus, Building2, Image as ImageIcon, Video, Star, RefreshCw } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, Plus, Building2, Image as ImageIcon, Video, RefreshCw } from 'lucide-react';
 import { Property, PropertyMedia } from '@/lib/types';
 import { PropertyMediaUploader } from '@/components/admin/PropertyMediaUploader';
 import { PropertyMediaGrid } from '@/components/admin/PropertyMediaGrid';
@@ -11,39 +12,39 @@ import { Button } from '@/components/ui/Button';
 export default function PropertyMediaPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
   const propertyId = resolvedParams.id;
+  const queryClient = useQueryClient();
 
-  const [property, setProperty] = useState<Property | null>(null);
-  const [media, setMedia] = useState<PropertyMedia[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [filterType, setFilterType] = useState<'all' | 'image' | 'video'>('all');
   const [isUploaderOpen, setIsUploaderOpen] = useState(false);
 
-  const fetchPropertyAndMedia = async () => {
-    setIsLoading(true);
-    try {
-      // Fetch property details
-      const propRes = await fetch(`/api/proxy/admin/properties/${propertyId}`);
-      if (propRes.ok) {
-        const propData = await propRes.json();
-        setProperty(propData.data);
-      }
+  const propertyQuery = useQuery<Property | null>({
+    queryKey: ['admin-property-detail', propertyId],
+    queryFn: async () => {
+      const res = await fetch(`/api/proxy/admin/properties/${propertyId}`);
+      if (!res.ok) return null;
+      const json = await res.json();
+      return (json.data as Property) || null;
+    },
+  });
 
-      // Fetch property media
-      const mediaRes = await fetch(`/api/proxy/admin/properties/${propertyId}/media`);
-      if (mediaRes.ok) {
-        const mediaData = await mediaRes.json();
-        setMedia(mediaData.data || []);
-      }
-    } catch (err) {
-      console.error('Failed to load property media', err);
-    } finally {
-      setIsLoading(false);
-    }
+  const mediaQuery = useQuery<PropertyMedia[]>({
+    queryKey: ['admin-property-media', propertyId],
+    queryFn: async () => {
+      const res = await fetch(`/api/proxy/admin/properties/${propertyId}/media`);
+      if (!res.ok) return [];
+      const json = await res.json();
+      return (json.data as PropertyMedia[]) || [];
+    },
+  });
+
+  const property = propertyQuery.data ?? null;
+  const media = mediaQuery.data ?? [];
+  const isLoading = propertyQuery.isLoading || mediaQuery.isLoading;
+
+  const refreshMedia = () => {
+    queryClient.invalidateQueries({ queryKey: ['admin-property-detail', propertyId] });
+    queryClient.invalidateQueries({ queryKey: ['admin-property-media', propertyId] });
   };
-
-  useEffect(() => {
-    fetchPropertyAndMedia();
-  }, [propertyId]);
 
   const filteredMedia = media.filter((m) => {
     if (filterType === 'image') return m.media_type === 'image';
@@ -70,7 +71,7 @@ export default function PropertyMediaPage({ params }: { params: Promise<{ id: st
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-100">
-                Media & Iklan
+                Media &amp; Iklan
               </span>
               <span className="text-xs text-slate-400">•</span>
               <span className="text-xs text-slate-500 font-medium truncate max-w-xs">
@@ -78,7 +79,7 @@ export default function PropertyMediaPage({ params }: { params: Promise<{ id: st
               </span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1">
-              Galeri & Video Properti
+              Galeri &amp; Video Properti
             </h1>
           </div>
         </div>
@@ -86,11 +87,11 @@ export default function PropertyMediaPage({ params }: { params: Promise<{ id: st
         <div className="flex items-center gap-2.5">
           <button
             type="button"
-            onClick={fetchPropertyAndMedia}
+            onClick={refreshMedia}
             className="p-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 transition-colors shadow-xs"
             title="Muat Ulang"
           >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${isLoading || mediaQuery.isFetching ? 'animate-spin' : ''}`} />
           </button>
 
           <Button onClick={() => setIsUploaderOpen(true)} className="flex items-center gap-2">
@@ -191,7 +192,7 @@ export default function PropertyMediaPage({ params }: { params: Promise<{ id: st
         <PropertyMediaGrid
           media={filteredMedia}
           propertyId={propertyId}
-          onRefresh={fetchPropertyAndMedia}
+          onRefresh={refreshMedia}
         />
       )}
 
@@ -200,7 +201,7 @@ export default function PropertyMediaPage({ params }: { params: Promise<{ id: st
         isOpen={isUploaderOpen}
         onClose={() => setIsUploaderOpen(false)}
         propertyId={propertyId}
-        onSuccess={fetchPropertyAndMedia}
+        onSuccess={refreshMedia}
       />
     </div>
   );

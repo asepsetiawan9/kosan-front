@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Receipt, Calendar, CheckCircle2, AlertTriangle, Building, Phone, CreditCard, Clock, XCircle } from 'lucide-react';
-import { apiRequest, formatRupiah } from '@/lib/api';
+import { apiRequest, formatRupiah, formatWaNumber } from '@/lib/api';
 import { Invoice, Payment } from '@/lib/types';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { InvoiceLineItemsList } from '@/components/tenant/InvoiceLineItemsList';
@@ -43,7 +43,7 @@ export default function TenantInvoiceDetailPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const adminWa = (siteSettings?.contact_whatsapp || '6281234567890').replace(/\D/g, '') || '6281234567890';
+  const adminWa = formatWaNumber(siteSettings?.contact_whatsapp);
 
   if (isLoading) {
     return <div className="p-12 text-center text-slate-400 text-sm">Memuat detail tagihan...</div>;
@@ -69,7 +69,8 @@ export default function TenantInvoiceDetailPage() {
   }
 
   const isLunas = invoice.status === 'lunas';
-  const remaining = Number(invoice.total_amount) - Number(invoice.paid_amount);
+  const isCancelled = invoice.status === 'dibatalkan';
+  const remaining = Math.max(0, Number(invoice.total_amount) - Number(invoice.paid_amount));
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
@@ -141,6 +142,11 @@ export default function TenantInvoiceDetailPage() {
                 <CheckCircle2 className="w-4 h-4" />
                 <span>Tagihan ini sudah lunas sepenuhnya. Simpan bukti ini untuk arsip Anda.</span>
               </div>
+            ) : isCancelled ? (
+              <div className="flex items-center gap-1.5 text-slate-600 font-semibold">
+                <XCircle className="w-4 h-4 shrink-0 text-slate-500" />
+                <span>Tagihan ini telah dibatalkan oleh pengelola dan tidak memerlukan pembayaran.</span>
+              </div>
             ) : (
               <div className="flex items-center gap-1.5 text-amber-700 font-medium">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -149,7 +155,7 @@ export default function TenantInvoiceDetailPage() {
             )}
           </div>
 
-          {!isLunas && (
+          {!isLunas && !isCancelled && adminWa && (
             <div className="flex items-center gap-2 shrink-0">
               <a
                 href={`https://wa.me/${adminWa}?text=${encodeURIComponent(

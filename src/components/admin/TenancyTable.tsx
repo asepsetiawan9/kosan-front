@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Tenancy } from '@/lib/types';
-import { formatRupiah } from '@/lib/api';
+import { formatRupiah, resolveStreamUrl } from '@/lib/api';
 
 interface TenancyTableProps {
   tenancies: Tenancy[];
@@ -134,9 +134,9 @@ export const TenancyTable: React.FC<TenancyTableProps> = ({
                       <span>Detail</span>
                     </Link>
 
-                    {t.document_url && (
+                    {resolveStreamUrl(t.document_url) && (
                       <a
-                        href={t.document_url}
+                        href={resolveStreamUrl(t.document_url)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-sky-200 text-sky-700 bg-sky-50/60 hover:bg-sky-100 text-xs font-semibold transition-colors mr-2 shadow-xs"

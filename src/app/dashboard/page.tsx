@@ -2,22 +2,22 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
-import { 
-  DoorClosed, 
-  Users, 
-  Receipt, 
-  CheckCircle2, 
-  PlusCircle, 
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  DoorClosed,
+  Users,
+  Receipt,
+  PlusCircle,
   ArrowUpRight,
   TrendingUp,
   AlertCircle,
   Smartphone,
-  Building2
+  Building2,
 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { PaginationMeta } from '@/components/ui/PaginationBar';
 import { apiRequest, formatRupiah } from '@/lib/api';
 import { Room, Tenancy, Invoice, BillingTarget, BillingTemplate, Property } from '@/lib/types';
 import { BillingAlertBanner } from '@/components/admin/BillingAlertBanner';
@@ -33,36 +33,119 @@ interface BillingSummaryData {
   total_target: number;
 }
 
+interface RoomsSummary {
+  total?: number;
+  kosong?: number;
+  dipesan?: number;
+  terisi?: number;
+  maintenance?: number;
+  by_type?: {
+    standar?: number;
+    deluxe?: number;
+    vip?: number;
+    paviliun?: number;
+  };
+}
+
+interface TenanciesSummary {
+  total?: number;
+  aktif?: number;
+  selesai?: number;
+  dibatalkan?: number;
+}
+
+interface InvoicesSummary {
+  total?: number;
+  total_count?: number;
+  lunas?: number;
+  lunas_count?: number;
+  lunas_amount?: number;
+  lunas_nominal?: number;
+  belum_bayar?: number;
+  belum_bayar_count?: number;
+  belum_bayar_nominal?: number;
+  belum_bayar_remaining_nominal?: number;
+  belum_bayar_amount?: number;
+  belum_bayar_remaining?: number;
+  sebagian_dibayar?: number;
+  sebagian_dibayar_count?: number;
+  sebagian_dibayar_nominal?: number;
+  sebagian_dibayar_remaining_nominal?: number;
+  sebagian_dibayar_amount?: number;
+  sebagian_dibayar_remaining?: number;
+  menunggu_verifikasi?: number;
+  menunggu_verifikasi_count?: number;
+  menunggu_verifikasi_nominal?: number;
+  menunggu_verifikasi_remaining_nominal?: number;
+  menunggu_verifikasi_amount?: number;
+  menunggu_verifikasi_remaining?: number;
+  terlambat?: number;
+  terlambat_count?: number;
+  terlambat_nominal?: number;
+  terlambat_remaining_nominal?: number;
+  terlambat_amount?: number;
+  terlambat_remaining?: number;
+  unpaid_count?: number;
+  unpaid_remaining_nominal?: number;
+  unpaid_amount?: number;
+  pending_count?: number;
+  pending_amount?: number;
+  outstanding_amount?: number;
+}
+
 export default function DashboardOverviewPage() {
+  const queryClient = useQueryClient();
   const [selectedQuickTarget, setSelectedQuickTarget] = useState<BillingTarget | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState<boolean>(false);
 
-  // Queries
-  const { data: propertiesData, isLoading: loadingProperties } = useQuery<{ data: Property[] }>({
+  const { data: propertiesData, isLoading: loadingProperties } = useQuery<{
+    data: Property[];
+    meta?: PaginationMeta;
+  }>({
     queryKey: ['properties'],
-    queryFn: () => apiRequest<{ data: Property[] }>('admin/properties?all=1'),
+    queryFn: () => apiRequest<{ data: Property[]; meta?: PaginationMeta }>('admin/properties?all=1'),
   });
 
   const { data: roomsData, isLoading: loadingRooms } = useQuery<{
     data: Room[];
-    summary?: { total: number; kosong: number; terisi: number; maintenance: number };
+    meta?: PaginationMeta;
+    summary?: RoomsSummary;
   }>({
-    queryKey: ['rooms'],
+    queryKey: ['rooms', 'dashboard-summary'],
     queryFn: () =>
       apiRequest<{
         data: Room[];
-        summary?: { total: number; kosong: number; terisi: number; maintenance: number };
-      }>('admin/rooms'),
+        meta?: PaginationMeta;
+        summary?: RoomsSummary;
+      }>('admin/rooms?per_page=1'),
   });
 
-  const { data: tenanciesData, isLoading: loadingTenancies } = useQuery<{ data: Tenancy[] }>({
-    queryKey: ['tenancies'],
-    queryFn: () => apiRequest<{ data: Tenancy[] }>('admin/tenancies'),
+  const { data: tenanciesData, isLoading: loadingTenancies } = useQuery<{
+    data: Tenancy[];
+    meta?: PaginationMeta;
+    summary?: TenanciesSummary;
+  }>({
+    queryKey: ['tenancies', 'dashboard-active'],
+    queryFn: () =>
+      apiRequest<{
+        data: Tenancy[];
+        meta?: PaginationMeta;
+        summary?: TenanciesSummary;
+      }>('admin/tenancies?status=aktif&per_page=5'),
   });
 
-  const { data: invoicesData, isLoading: loadingInvoices } = useQuery<{ data: Invoice[] }>({
-    queryKey: ['invoices'],
-    queryFn: () => apiRequest<{ data: Invoice[] }>('admin/invoices'),
+  const { data: invoicesData, isLoading: loadingInvoices } = useQuery<{
+    data: Invoice[];
+    meta?: PaginationMeta;
+    summary?: InvoicesSummary;
+  }>({
+    queryKey: ['invoices', 'dashboard-summary'],
+    queryFn: () =>
+      apiRequest<{
+        data: Invoice[];
+        meta?: PaginationMeta;
+        summary?: InvoicesSummary;
+      }>('admin/invoices?per_page=1'),
   });
 
   const { data: billingSummaryData, isLoading: loadingBillingSummary } = useQuery<{ data: BillingSummaryData }>({
@@ -82,8 +165,12 @@ export default function DashboardOverviewPage() {
 
   const properties = propertiesData?.data || [];
   const rooms = roomsData?.data || [];
-  const tenancies = tenanciesData?.data || [];
+  const roomsSummary = roomsData?.summary;
+  const activeTenancies = tenanciesData?.data || [];
+  const tenanciesSummary = tenanciesData?.summary;
   const invoices = invoicesData?.data || [];
+  const invoicesSummary = invoicesData?.summary;
+
   const billingSummary = billingSummaryData?.data || {
     jatuh_tempo_hari_ini: 0,
     mendekati: 0,
@@ -94,11 +181,100 @@ export default function DashboardOverviewPage() {
   const billingTargets = billingTargetsData?.data || [];
   const billingTemplates = billingTemplatesData?.data || [];
 
-  const totalRooms = roomsData?.summary?.total ?? rooms.length;
-  const unpaidInvoices = invoices.filter((i) => i.status === 'belum_bayar' || i.status === 'terlambat');
-  const unpaidTotal = unpaidInvoices.reduce((sum, i) => sum + Number(i.total_amount), 0);
+  const totalRooms = roomsSummary?.total ?? roomsData?.meta?.total ?? rooms.length;
+  const activeTenanciesCount =
+    tenanciesSummary?.aktif ?? tenanciesData?.meta?.total ?? activeTenancies.length;
 
-  const activeTenancies = tenancies.filter((t) => t.status === 'aktif');
+  // Hitung metrik tagihan & kolektibilitas dari summary backend (fallback ke data invoice bila summary belum tersedia)
+  const pendingStatuses = new Set([
+    'belum_bayar',
+    'sebagian_dibayar',
+    'menunggu_verifikasi',
+    'terlambat',
+  ]);
+  const fallbackPending = invoices.filter((i) => pendingStatuses.has(i.status));
+  const fallbackLunas = invoices.filter((i) => i.status === 'lunas');
+  const fallbackBelumBayar = invoices.filter(
+    (i) =>
+      i.status === 'belum_bayar' ||
+      i.status === 'sebagian_dibayar' ||
+      i.status === 'menunggu_verifikasi'
+  );
+  const fallbackTerlambat = invoices.filter((i) => i.status === 'terlambat');
+
+  const getRemaining = (inv: Invoice) =>
+    inv.remaining_amount !== undefined
+      ? Math.max(0, Number(inv.remaining_amount))
+      : Math.max(0, Number(inv.total_amount) - Number(inv.paid_amount));
+
+  const lunasCount =
+    invoicesSummary?.lunas_count ?? invoicesSummary?.lunas ?? fallbackLunas.length;
+  const lunasNominal =
+    invoicesSummary?.lunas_amount ??
+    invoicesSummary?.lunas_nominal ??
+    fallbackLunas.reduce((sum, i) => sum + Number(i.total_amount), 0);
+
+  const belumBayarCount =
+    invoicesSummary !== undefined
+      ? (invoicesSummary.belum_bayar_count ?? invoicesSummary.belum_bayar ?? 0) +
+        (invoicesSummary.sebagian_dibayar_count ?? invoicesSummary.sebagian_dibayar ?? 0) +
+        (invoicesSummary.menunggu_verifikasi_count ?? invoicesSummary.menunggu_verifikasi ?? 0)
+      : fallbackBelumBayar.length;
+
+  const belumBayarNominal =
+    invoicesSummary !== undefined
+      ? (invoicesSummary.belum_bayar_remaining_nominal ??
+          invoicesSummary.belum_bayar_remaining ??
+          invoicesSummary.belum_bayar_nominal ??
+          invoicesSummary.belum_bayar_amount ??
+          0) +
+        (invoicesSummary.sebagian_dibayar_remaining_nominal ??
+          invoicesSummary.sebagian_dibayar_remaining ??
+          invoicesSummary.sebagian_dibayar_nominal ??
+          invoicesSummary.sebagian_dibayar_amount ??
+          0) +
+        (invoicesSummary.menunggu_verifikasi_remaining_nominal ??
+          invoicesSummary.menunggu_verifikasi_remaining ??
+          invoicesSummary.menunggu_verifikasi_nominal ??
+          invoicesSummary.menunggu_verifikasi_amount ??
+          0)
+      : fallbackBelumBayar.reduce((sum, i) => sum + getRemaining(i), 0);
+
+  const terlambatCount =
+    invoicesSummary?.terlambat_count ??
+    invoicesSummary?.terlambat ??
+    fallbackTerlambat.length;
+  const terlambatNominal =
+    invoicesSummary !== undefined
+      ? invoicesSummary.terlambat_remaining_nominal ??
+        invoicesSummary.terlambat_remaining ??
+        invoicesSummary.terlambat_nominal ??
+        invoicesSummary.terlambat_amount ??
+        0
+      : fallbackTerlambat.reduce((sum, i) => sum + getRemaining(i), 0);
+
+  const unpaidCount =
+    invoicesSummary?.unpaid_count ??
+    invoicesSummary?.pending_count ??
+    (invoicesSummary !== undefined ? belumBayarCount + terlambatCount : fallbackPending.length);
+
+  const unpaidTotal =
+    invoicesSummary?.unpaid_remaining_nominal ??
+    invoicesSummary?.unpaid_amount ??
+    invoicesSummary?.pending_amount ??
+    invoicesSummary?.outstanding_amount ??
+    (invoicesSummary !== undefined
+      ? belumBayarNominal + terlambatNominal
+      : fallbackPending.reduce((sum, i) => sum + getRemaining(i), 0));
+
+  const collectibilityData = {
+    lunas: lunasCount,
+    belumBayar: belumBayarCount,
+    terlambat: terlambatCount,
+    lunasNominal,
+    belumBayarNominal,
+    terlambatNominal,
+  };
 
   // Urutkan target paling mendesak (tunggakan negatif terbesar dulu, lalu jatuh tempo hari ini = 0, lalu mendekati tempo)
   const urgentBillingTargets = [...billingTargets]
@@ -110,19 +286,33 @@ export default function DashboardOverviewPage() {
     })
     .slice(0, 3);
 
-  // Kolektibilitas data
-  const paidInvoices = invoices.filter((i) => i.status === 'lunas');
-  const pendingInvoices = invoices.filter((i) => i.status === 'belum_bayar');
-  const overdueInvoices = invoices.filter((i) => i.status === 'terlambat');
-
-  const collectibilityData = {
-    lunas: paidInvoices.length,
-    belumBayar: pendingInvoices.length,
-    terlambat: overdueInvoices.length,
-    lunasNominal: paidInvoices.reduce((sum, i) => sum + Number(i.total_amount), 0),
-    belumBayarNominal: pendingInvoices.reduce((sum, i) => sum + Number(i.total_amount), 0),
-    terlambatNominal: overdueInvoices.reduce((sum, i) => sum + Number(i.total_amount), 0),
-  };
+  const byType = roomsSummary?.by_type;
+  const roomTypesBreakdown = [
+    {
+      type: 'standar',
+      label: 'Standar',
+      count: byType?.standar ?? rooms.filter((r) => r.type === 'standar').length,
+      color: 'bg-emerald-500',
+    },
+    {
+      type: 'deluxe',
+      label: 'Deluxe',
+      count: byType?.deluxe ?? rooms.filter((r) => r.type === 'deluxe').length,
+      color: 'bg-teal-500',
+    },
+    {
+      type: 'vip',
+      label: 'VIP Eksekutif',
+      count: byType?.vip ?? rooms.filter((r) => r.type === 'vip').length,
+      color: 'bg-indigo-500',
+    },
+    {
+      type: 'paviliun',
+      label: 'Paviliun Suite',
+      count: byType?.paviliun ?? rooms.filter((r) => r.type === 'paviliun').length,
+      color: 'bg-amber-500',
+    },
+  ];
 
   const handleOpenQuickBilling = (target: BillingTarget) => {
     setSelectedQuickTarget(target);
@@ -138,7 +328,7 @@ export default function DashboardOverviewPage() {
             Hospitality Overview
           </span>
           <h2 className="text-xl md:text-2xl font-extrabold text-slate-900 mt-2">
-            Selamat Datang di Portal KosanKu
+            Selamat Datang di Portal Manajemen Kosan
           </h2>
           <p className="text-sm text-slate-600 mt-1 max-w-xl">
             Pantau ketersediaan kamar secara real-time, tagih sewa via WhatsApp Web resmi, dan kelola operasional dengan mudah.
@@ -166,7 +356,7 @@ export default function DashboardOverviewPage() {
         </div>
       </div>
 
-      {/* Alert Banner Penagihan (Fase C.3.1) */}
+      {/* Alert Banner Penagihan */}
       <BillingAlertBanner
         summary={billingSummary}
         isLoading={loadingBillingSummary}
@@ -207,7 +397,7 @@ export default function DashboardOverviewPage() {
           <div>
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Penyewa Aktif</p>
             <h3 className="text-2xl font-bold text-sky-800 mt-0.5">
-              {loadingTenancies ? '...' : activeTenancies.length}
+              {loadingTenancies ? '...' : activeTenanciesCount}
             </h3>
             <span className="text-[11px] text-slate-500 font-medium">
               Penghuni sedang menyewa
@@ -225,13 +415,13 @@ export default function DashboardOverviewPage() {
               {loadingInvoices ? '...' : formatRupiah(unpaidTotal)}
             </h3>
             <span className="text-[11px] text-amber-700 font-medium">
-              {unpaidInvoices.length} invoice belum lunas
+              {unpaidCount} invoice belum lunas
             </span>
           </div>
         </Card>
       </div>
 
-      {/* Section Penagihan & Kolektibilitas (Fase C.2 & C.3) */}
+      {/* Section Penagihan & Kolektibilitas */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
           <QuickBillingCard
@@ -273,7 +463,7 @@ export default function DashboardOverviewPage() {
             <div className="text-center py-10 border border-dashed border-slate-200 rounded-xl bg-slate-50/50">
               <Users className="w-8 h-8 text-slate-400 mx-auto mb-2" />
               <p className="text-sm font-semibold text-slate-700">Belum ada penyewa aktif</p>
-              <p className="text-xs text-slate-500 mt-0.5">Daftarkan penyewa baru melalui menu Penyewa & Sewa</p>
+              <p className="text-xs text-slate-500 mt-0.5">Daftarkan penyewa baru melalui menu Penyewa &amp; Sewa</p>
             </div>
           ) : (
             <div className="divide-y divide-slate-100 overflow-x-auto">
@@ -310,12 +500,7 @@ export default function DashboardOverviewPage() {
             <p className="text-xs text-slate-500 mb-5">Distribusi inventaris tipe kamar kosan Anda</p>
 
             <div className="space-y-3.5">
-              {[
-                { type: 'standar', label: 'Standar', count: rooms.filter((r) => r.type === 'standar').length, color: 'bg-emerald-500' },
-                { type: 'deluxe', label: 'Deluxe', count: rooms.filter((r) => r.type === 'deluxe').length, color: 'bg-teal-500' },
-                { type: 'vip', label: 'VIP Eksekutif', count: rooms.filter((r) => r.type === 'vip').length, color: 'bg-indigo-500' },
-                { type: 'paviliun', label: 'Paviliun Suite', count: rooms.filter((r) => r.type === 'paviliun').length, color: 'bg-amber-500' },
-              ].map((item) => (
+              {roomTypesBreakdown.map((item) => (
                 <div key={item.type} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
                   <div className="flex items-center gap-2.5">
                     <span className={`w-2.5 h-2.5 rounded-full ${item.color}`} />
@@ -333,7 +518,7 @@ export default function DashboardOverviewPage() {
             <Link href="/dashboard/invoices">
               <Button variant="outline" className="w-full text-xs">
                 <Receipt className="w-4 h-4 text-teal-600" />
-                Lihat Tagihan Menunggak ({unpaidInvoices.length})
+                Lihat Tagihan Menunggak ({unpaidCount})
               </Button>
             </Link>
           </div>
@@ -350,6 +535,11 @@ export default function DashboardOverviewPage() {
           }}
           target={selectedQuickTarget}
           templates={billingTemplates}
+          onBillingSent={() => {
+            queryClient.invalidateQueries({ queryKey: ['billing-summary'] });
+            queryClient.invalidateQueries({ queryKey: ['billing-targets-urgent'] });
+            queryClient.invalidateQueries({ queryKey: ['billing-history'] });
+          }}
         />
       )}
     </div>

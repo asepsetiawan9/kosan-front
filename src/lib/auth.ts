@@ -77,6 +77,27 @@ export function getRedirectUrlForUser(
 }
 
 /**
+ * Memvalidasi parameter redirect `from` untuk mencegah open-redirect ke domain eksternal.
+ */
+export function getSafeRedirectPath(
+  raw: string | null | undefined,
+  fallback: string
+): string {
+  if (!raw) return fallback;
+  const trimmed = raw.trim();
+  if (
+    trimmed.startsWith('/') &&
+    !trimmed.startsWith('//') &&
+    !trimmed.startsWith('/\\') &&
+    !trimmed.includes('\n') &&
+    !trimmed.includes('\r')
+  ) {
+    return trimmed;
+  }
+  return fallback;
+}
+
+/**
  * Melakukan proses logout aman dengan memanggil endpoint BFF logout
  * dan mengarahkan kembali pengguna ke halaman login yang sesuai.
  */

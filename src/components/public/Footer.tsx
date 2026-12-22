@@ -1,23 +1,15 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { Building2, Phone, Mail, MapPin, ShieldCheck, Heart, ExternalLink } from 'lucide-react';
-import { SiteSettings } from '@/lib/types';
+import { useSiteSettings } from '@/components/public/SiteSettingsProvider';
+import { resolveStorageUrl } from '@/lib/api';
 
 export const Footer: React.FC = () => {
-  const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
-
-  useEffect(() => {
-    fetch('/api/proxy/public/site-settings')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (json?.data) {
-          setSiteSettings(json.data);
-        }
-      })
-      .catch(() => {});
-  }, []);
+  const siteSettings = useSiteSettings();
+  const brandName = siteSettings?.site_name || 'Anugrah Cikarang Group';
+  const logoSrc = resolveStorageUrl(siteSettings?.site_logo);
 
   return (
     <footer className="bg-slate-900 text-slate-300 border-t border-slate-800">
@@ -26,10 +18,11 @@ export const Footer: React.FC = () => {
           {/* Brand & Description */}
           <div className="md:col-span-2 space-y-4">
             <div className="flex items-center gap-3">
-              {siteSettings?.site_logo ? (
+              {logoSrc ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
                 <img
-                  src={siteSettings.site_logo}
-                  alt={siteSettings?.site_name || 'Logo'}
+                  src={logoSrc}
+                  alt={brandName}
                   className="w-9 h-9 rounded-xl object-cover border border-slate-700"
                 />
               ) : (
@@ -38,11 +31,7 @@ export const Footer: React.FC = () => {
                 </div>
               )}
               <span className="text-xl font-bold text-white tracking-tight">
-                {siteSettings?.site_name || (
-                  <>
-                    Kosan<span className="text-emerald-400">Ku</span>
-                  </>
-                )}
+                {brandName}
               </span>
             </div>
             <p className="text-sm text-slate-400 max-w-md leading-relaxed">
@@ -98,7 +87,10 @@ export const Footer: React.FC = () => {
             </div>
             <div className="flex items-center gap-2 text-xs text-emerald-400 pt-1 font-medium">
               <ShieldCheck className="w-4 h-4" />
-              <span>{siteSettings?.footer_trust_text || 'Penyewaan Aman & Terverifikasi Langsung oleh Pemilik'}</span>
+              <span>
+                {siteSettings?.footer_trust_text ||
+                  'Penyewaan Aman & Terverifikasi Langsung oleh Pemilik'}
+              </span>
             </div>
           </div>
 
@@ -130,22 +122,24 @@ export const Footer: React.FC = () => {
             <ul className="space-y-3 text-sm text-slate-400">
               <li className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                <span>{siteSettings?.contact_address || 'Jl. Cendrawasih No. 88, Lingkungan Asri, Jakarta'}</span>
+                <span>{siteSettings?.contact_address || 'Cikarang, Bekasi, Jawa Barat'}</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>{siteSettings?.contact_phone || '+62 812-3456-7890 (WhatsApp)'}</span>
+                <span>{siteSettings?.contact_phone || siteSettings?.contact_whatsapp || '-'}</span>
               </li>
-              <li className="flex items-center gap-2.5">
-                <Mail className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>{siteSettings?.contact_email || 'admin@kosanku.com'}</span>
-              </li>
+              {siteSettings?.contact_email && (
+                <li className="flex items-center gap-2.5">
+                  <Mail className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>{siteSettings.contact_email}</span>
+                </li>
+              )}
             </ul>
           </div>
         </div>
 
         <div className="mt-12 pt-8 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
-          <p>{siteSettings?.footer_copyright || '© 2026 CV. Inital Dhiq Skalaloka'}</p>
+          <p>{siteSettings?.footer_copyright || '© 2026 Anugrah Cikarang Group. Hak Cipta Dilindungi.'}</p>
           <div className="flex items-center gap-1">
             <span>Dirancang dengan</span>
             <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />

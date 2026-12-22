@@ -84,7 +84,7 @@ export function PublicComplaintSection() {
     async function loadProperties() {
       setIsLoadingProps(true);
       try {
-        const res = await fetch('/api/proxy/public/properties');
+        const res = await fetch('/api/proxy/public/properties?all=1');
         if (res.ok) {
           const json = await res.json();
           setProperties(json.data || []);

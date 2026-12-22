@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import Link from 'next/link';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BillingTemplate } from '@/lib/types';
 import { apiRequest } from '@/lib/api';
 import { Card } from '@/components/ui/Card';
@@ -14,92 +15,31 @@ import {
   ArrowLeft,
   Edit2,
   Trash2,
-  Eye,
   Check,
   Sparkles,
-  Smartphone,
-  Copy,
   AlertCircle,
   Landmark,
   Save,
 } from 'lucide-react';
 
-export default function BillingTemplatesPage() {
-  const [templates, setTemplates] = useState<BillingTemplate[]>([]);
-  const [page, setPage] = useState<number>(1);
-  const [perPage, setPerPage] = useState<number>(20);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
-  const [editingTemplate, setEditingTemplate] = useState<BillingTemplate | null>(null);
+interface BankSettingsData {
+  billing_bank_name?: string;
+  billing_bank_account_number?: string;
+  billing_bank_account_holder?: string;
+}
 
-  // Form states
-  const [formKey, setFormKey] = useState<string>('');
-  const [formTitle, setFormTitle] = useState<string>('');
-  const [formBody, setFormBody] = useState<string>('');
-  const [formIsActive, setFormIsActive] = useState<boolean>(true);
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [formError, setFormError] = useState<string | null>(null);
-
-  // Preview state
-  const [previewText, setPreviewText] = useState<string>('');
-  const [isPreviewLoading, setIsPreviewLoading] = useState<boolean>(false);
-
-  // Default Bank Account state ({{no_rekening}})
-  const [bankName, setBankName] = useState<string>('BCA');
-  const [bankAccountNumber, setBankAccountNumber] = useState<string>('');
-  const [bankAccountHolder, setBankAccountHolder] = useState<string>('Pengelola Kos');
+const BankSettingsForm: React.FC<{ initialData?: BankSettingsData }> = ({ initialData }) => {
+  const queryClient = useQueryClient();
+  const [bankName, setBankName] = useState<string>(initialData?.billing_bank_name || 'BCA');
+  const [bankAccountNumber, setBankAccountNumber] = useState<string>(
+    initialData?.billing_bank_account_number || ''
+  );
+  const [bankAccountHolder, setBankAccountHolder] = useState<string>(
+    initialData?.billing_bank_account_holder || 'Pengelola Kos'
+  );
   const [isSavingBank, setIsSavingBank] = useState<boolean>(false);
   const [bankSavedMsg, setBankSavedMsg] = useState<string | null>(null);
   const [bankErrorMsg, setBankErrorMsg] = useState<string | null>(null);
-
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  const placeholders = [
-    { tag: '{{nama}}', label: 'Nama Penghuni' },
-    { tag: '{{kamar}}', label: 'Nomor Kamar' },
-    { tag: '{{periode}}', label: 'Periode Tagihan' },
-    { tag: '{{nominal}}', label: 'Nominal Rupiah' },
-    { tag: '{{jatuh_tempo}}', label: 'Tgl Jatuh Tempo' },
-    { tag: '{{sisa_hari}}', label: 'Sisa Hari' },
-    { tag: '{{no_rekening}}', label: 'No Rekening Bank' },
-    { tag: '{{nama_kos}}', label: 'Nama Kosan' },
-  ];
-
-  const loadTemplates = async () => {
-    setIsLoading(true);
-    try {
-      const res = await apiRequest<{ data: BillingTemplate[] }>('admin/billing/templates');
-      setTemplates(res.data);
-    } catch (err) {
-      console.error('Failed to load billing templates', err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const loadBankSettings = async () => {
-    try {
-      const res = await apiRequest<{
-        data: {
-          billing_bank_name?: string;
-          billing_bank_account_number?: string;
-          billing_bank_account_holder?: string;
-        };
-      }>('admin/site-settings');
-      if (res.data) {
-        setBankName(res.data.billing_bank_name || 'BCA');
-        setBankAccountNumber(res.data.billing_bank_account_number || '');
-        setBankAccountHolder(res.data.billing_bank_account_holder || 'Pengelola Kos');
-      }
-    } catch (err) {
-      console.error('Failed to load bank settings', err);
-    }
-  };
-
-  useEffect(() => {
-    loadTemplates();
-    loadBankSettings();
-  }, []);
 
   const handleSaveBankSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,6 +55,7 @@ export default function BillingTemplatesPage() {
           billing_bank_account_holder: bankAccountHolder.trim(),
         }),
       });
+      queryClient.invalidateQueries({ queryKey: ['admin-site-settings-bank'] });
       setBankSavedMsg('Nomor rekening default berhasil disimpan.');
       setTimeout(() => setBankSavedMsg(null), 4000);
     } catch (err: unknown) {
@@ -123,6 +64,131 @@ export default function BillingTemplatesPage() {
       setIsSavingBank(false);
     }
   };
+
+  return (
+    <Card className="p-5 border border-slate-200/90 shadow-soft-card bg-white">
+      <form onSubmit={handleSaveBankSettings} className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-teal-50 text-teal-700">
+              <Landmark className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                Rekening Default Penagihan (<code className="text-emerald-700 font-mono">{'{{no_rekening}}'}</code>)
+              </h2>
+              <p className="text-xs text-slate-500">
+                Dipakai otomatis pada placeholder <code className="font-mono">{'{{no_rekening}}'}</code> dan transfer manual penghuni (kecuali kamar terhubung ke rekening Pemilik di Master Pemilik).
+              </p>
+            </div>
+          </div>
+          <Button
+            type="submit"
+            size="sm"
+            disabled={isSavingBank}
+            className="text-xs bg-teal-600 hover:bg-teal-700 text-white font-semibold flex items-center gap-1.5 shrink-0"
+          >
+            <Save className="w-3.5 h-3.5" />
+            {isSavingBank ? 'Menyimpan...' : 'Simpan Rekening'}
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-[11px] font-bold text-slate-600 mb-1">Nama Bank</label>
+            <input
+              type="text"
+              value={bankName}
+              onChange={(e) => setBankName(e.target.value)}
+              placeholder="Contoh: BCA / Mandiri / BRI"
+              maxLength={60}
+              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-slate-600 mb-1">Nomor Rekening</label>
+            <input
+              type="text"
+              value={bankAccountNumber}
+              onChange={(e) => setBankAccountNumber(e.target.value)}
+              placeholder="Contoh: 1234567890"
+              maxLength={60}
+              className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-slate-600 mb-1">Atas Nama (Pemilik Rekening)</label>
+            <input
+              type="text"
+              value={bankAccountHolder}
+              onChange={(e) => setBankAccountHolder(e.target.value)}
+              placeholder="Contoh: PT Anugrah Group"
+              maxLength={100}
+              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+            />
+          </div>
+        </div>
+
+        {bankSavedMsg && (
+          <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl">
+            <Check className="w-4 h-4 shrink-0" />
+            <span>{bankSavedMsg}</span>
+          </div>
+        )}
+        {bankErrorMsg && (
+          <div className="flex items-center gap-1.5 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{bankErrorMsg}</span>
+          </div>
+        )}
+      </form>
+    </Card>
+  );
+};
+
+export default function BillingTemplatesPage() {
+  const queryClient = useQueryClient();
+  const [page, setPage] = useState<number>(1);
+  const [perPage, setPerPage] = useState<number>(20);
+  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [editingTemplate, setEditingTemplate] = useState<BillingTemplate | null>(null);
+
+  // Form states
+  const [formKey, setFormKey] = useState<string>('');
+  const [formTitle, setFormTitle] = useState<string>('');
+  const [formBody, setFormBody] = useState<string>('');
+  const [formIsActive, setFormIsActive] = useState<boolean>(true);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  // Preview state
+  const [previewText, setPreviewText] = useState<string>('');
+
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const placeholders = [
+    { tag: '{{nama}}', label: 'Nama Penghuni' },
+    { tag: '{{kamar}}', label: 'Nomor Kamar' },
+    { tag: '{{periode}}', label: 'Periode Tagihan' },
+    { tag: '{{nominal}}', label: 'Nominal Rupiah' },
+    { tag: '{{jatuh_tempo}}', label: 'Tgl Jatuh Tempo' },
+    { tag: '{{sisa_hari}}', label: 'Sisa Hari' },
+    { tag: '{{no_rekening}}', label: 'No Rekening Bank' },
+    { tag: '{{nama_kos}}', label: 'Nama Kosan' },
+  ];
+
+  const templatesQuery = useQuery<{ data: BillingTemplate[] }>({
+    queryKey: ['billing-templates'],
+    queryFn: () => apiRequest<{ data: BillingTemplate[] }>('admin/billing/templates'),
+  });
+
+  const bankQuery = useQuery<{ data: BankSettingsData }>({
+    queryKey: ['admin-site-settings-bank'],
+    queryFn: () => apiRequest<{ data: BankSettingsData }>('admin/site-settings'),
+  });
+
+  const templates = templatesQuery.data?.data ?? [];
+  const isLoading = templatesQuery.isLoading;
 
   const openCreateModal = () => {
     setEditingTemplate(null);
@@ -151,7 +217,6 @@ export default function BillingTemplatesPage() {
       setPreviewText('');
       return;
     }
-    setIsPreviewLoading(true);
     try {
       const res = await apiRequest<{ data: { rendered_msg: string } }>(
         'admin/billing/templates/preview',
@@ -163,8 +228,6 @@ export default function BillingTemplatesPage() {
       setPreviewText(res.data.rendered_msg);
     } catch (err) {
       console.error('Failed to preview template', err);
-    } finally {
-      setIsPreviewLoading(false);
     }
   };
 
@@ -180,7 +243,6 @@ export default function BillingTemplatesPage() {
     setFormBody(nextVal);
     updatePreview(nextVal);
 
-    // Reposition cursor
     setTimeout(() => {
       textarea.focus();
       textarea.setSelectionRange(start + tag.length, start + tag.length);
@@ -216,9 +278,9 @@ export default function BillingTemplatesPage() {
       }
 
       setIsModalOpen(false);
-      await loadTemplates();
-    } catch (err: any) {
-      setFormError(err.message || 'Gagal menyimpan template.');
+      await queryClient.invalidateQueries({ queryKey: ['billing-templates'] });
+    } catch (err: unknown) {
+      setFormError(err instanceof Error ? err.message : 'Gagal menyimpan template.');
     } finally {
       setIsSubmitting(false);
     }
@@ -229,9 +291,9 @@ export default function BillingTemplatesPage() {
 
     try {
       await apiRequest(`admin/billing/templates/${id}`, { method: 'DELETE' });
-      await loadTemplates();
-    } catch (err: any) {
-      alert(err.message || 'Gagal menghapus template.');
+      await queryClient.invalidateQueries({ queryKey: ['billing-templates'] });
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Gagal menghapus template.');
     }
   };
 
@@ -271,83 +333,10 @@ export default function BillingTemplatesPage() {
       </div>
 
       {/* Default Bank Account Card for {{no_rekening}} */}
-      <Card className="p-5 border border-slate-200/90 shadow-soft-card bg-white">
-        <form onSubmit={handleSaveBankSettings} className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-teal-50 text-teal-700">
-                <Landmark className="w-4 h-4" />
-              </div>
-              <div>
-                <h2 className="text-sm font-bold text-slate-900">
-                  Rekening Default Penagihan (<code className="text-emerald-700 font-mono">{'{{no_rekening}}'}</code>)
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Dipakai otomatis pada placeholder <code className="font-mono">{'{{no_rekening}}'}</code> dan transfer manual penghuni (kecuali kamar terhubung ke rekening Pemilik di Master Pemilik).
-                </p>
-              </div>
-            </div>
-            <Button
-              type="submit"
-              size="sm"
-              disabled={isSavingBank}
-              className="text-xs bg-teal-600 hover:bg-teal-700 text-white font-semibold flex items-center gap-1.5 shrink-0"
-            >
-              <Save className="w-3.5 h-3.5" />
-              {isSavingBank ? 'Menyimpan...' : 'Simpan Rekening'}
-            </Button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Nama Bank</label>
-              <input
-                type="text"
-                value={bankName}
-                onChange={(e) => setBankName(e.target.value)}
-                placeholder="Contoh: BCA / Mandiri / BRI"
-                maxLength={60}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Nomor Rekening</label>
-              <input
-                type="text"
-                value={bankAccountNumber}
-                onChange={(e) => setBankAccountNumber(e.target.value)}
-                placeholder="Contoh: 1234567890"
-                maxLength={60}
-                className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Atas Nama (Pemilik Rekening)</label>
-              <input
-                type="text"
-                value={bankAccountHolder}
-                onChange={(e) => setBankAccountHolder(e.target.value)}
-                placeholder="Contoh: PT Anugrah Group"
-                maxLength={100}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
-              />
-            </div>
-          </div>
-
-          {bankSavedMsg && (
-            <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl">
-              <Check className="w-4 h-4 shrink-0" />
-              <span>{bankSavedMsg}</span>
-            </div>
-          )}
-          {bankErrorMsg && (
-            <div className="flex items-center gap-1.5 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{bankErrorMsg}</span>
-            </div>
-          )}
-        </form>
-      </Card>
+      <BankSettingsForm
+        key={bankQuery.dataUpdatedAt}
+        initialData={bankQuery.data?.data}
+      />
 
       {/* Templates Count */}
       {!isLoading && (

@@ -19,7 +19,7 @@ import { Card } from '@/components/ui/Card';
 import { NikInput } from '@/components/ui/NikInput';
 import { DocumentCard } from '@/components/tenant/DocumentCard';
 import { DocumentUploaderModal } from '@/components/tenant/DocumentUploaderModal';
-import { apiRequest } from '@/lib/api';
+import { apiRequest, resolveStreamUrl } from '@/lib/api';
 import { TenantProfile, TenantDocument, DocumentType } from '@/lib/types';
 
 export default function TenantProfilePage() {
@@ -160,6 +160,7 @@ export default function TenantProfilePage() {
   // Hitung kelengkapan dokumen
   const uploadedCount = documents.length;
   const verifiedCount = documents.filter((d) => d.is_verified).length;
+  const previewDocUrl = resolveStreamUrl(previewDoc?.stream_url);
 
   return (
     <div className="space-y-6 max-w-6xl pb-12">
@@ -394,7 +395,7 @@ export default function TenantProfilePage() {
       />
 
       {/* Modal Lightbox Preview */}
-      {previewDoc && previewDoc.stream_url && (
+      {previewDoc && previewDocUrl && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-3xl overflow-hidden max-w-3xl w-full shadow-2xl flex flex-col max-h-[90vh]">
             <div className="p-4 px-6 border-b border-slate-100 flex items-center justify-between">
@@ -407,7 +408,7 @@ export default function TenantProfilePage() {
 
               <div className="flex items-center gap-2">
                 <a
-                  href={previewDoc.stream_url}
+                  href={previewDocUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100"
@@ -427,14 +428,14 @@ export default function TenantProfilePage() {
             <div className="flex-1 overflow-auto p-4 bg-slate-50/50 flex items-center justify-center min-h-[350px]">
               {previewDoc.mime_type === 'application/pdf' ? (
                 <iframe
-                  src={previewDoc.stream_url}
+                  src={previewDocUrl}
                   className="w-full h-[600px] rounded-xl border border-slate-200"
                   title="PDF Viewer"
                 />
               ) : (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
-                  src={previewDoc.stream_url}
+                  src={previewDocUrl}
                   alt="Dokumen"
                   className="max-h-[600px] w-auto object-contain rounded-xl border border-slate-200 shadow-sm"
                 />

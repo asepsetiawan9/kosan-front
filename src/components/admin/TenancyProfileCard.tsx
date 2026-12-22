@@ -18,7 +18,7 @@ import {
 import { Card } from '@/components/ui/Card';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Tenancy } from '@/lib/types';
-import { formatRupiah } from '@/lib/api';
+import { formatRupiah, resolveStreamUrl } from '@/lib/api';
 
 interface TenancyProfileCardProps {
   tenancy: Tenancy;
@@ -28,6 +28,7 @@ export const TenancyProfileCard: React.FC<TenancyProfileCardProps> = ({ tenancy 
   const room = tenancy.room;
   const property = room?.property;
   const owner = room?.owner;
+  const documentUrl = resolveStreamUrl(tenancy.document_url);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -58,9 +59,9 @@ export const TenancyProfileCard: React.FC<TenancyProfileCardProps> = ({ tenancy 
             </div>
           </div>
 
-          {tenancy.document_url && (
+          {documentUrl && (
             <a
-              href={tenancy.document_url}
+              href={documentUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-200 text-sky-700 bg-sky-50 hover:bg-sky-100 text-xs font-semibold transition"

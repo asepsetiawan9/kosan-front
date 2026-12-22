@@ -42,3 +42,78 @@ export function formatRupiah(amount: number | string): string {
     maximumFractionDigits: 0,
   }).format(numeric || 0);
 }
+
+export function resolveStreamUrl(url?: string | null): string | undefined {
+  if (!url) return undefined;
+  const trimmed = url.trim();
+  if (!trimmed) return undefined;
+
+  if (trimmed.startsWith('/api/proxy/')) {
+    return trimmed;
+  }
+
+  if (trimmed.startsWith('/api/')) {
+    return `/api/proxy/${trimmed.slice('/api/'.length)}`;
+  }
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.pathname.startsWith('/api/proxy/')) {
+        return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+      }
+      if (/^\/api\/(admin|tenant)(\/|$)/.test(parsed.pathname)) {
+        return `/api/proxy/${parsed.pathname.slice('/api/'.length)}${parsed.search}${parsed.hash}`;
+      }
+    } catch {
+      return trimmed;
+    }
+  }
+
+  return trimmed;
+}
+
+export function resolveStorageUrl(url?: string | null): string {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) return trimmed;
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      const isLocal =
+        parsed.hostname === 'localhost' ||
+        parsed.hostname === '127.0.0.1' ||
+        parsed.hostname === '0.0.0.0' ||
+        parsed.hostname === '[::1]';
+
+      if (isLocal) {
+        return parsed.pathname.startsWith('/storage/')
+          ? `${parsed.pathname}${parsed.search}`
+          : `/storage${parsed.pathname.startsWith('/') ? '' : '/'}${parsed.pathname}${parsed.search}`;
+      }
+      return trimmed;
+    } catch {
+      return trimmed;
+    }
+  }
+
+  if (trimmed.startsWith('/storage/')) return trimmed;
+  if (trimmed.startsWith('storage/')) return `/${trimmed}`;
+  if (trimmed.startsWith('/')) return `/storage${trimmed}`;
+  return `/storage/${trimmed}`;
+}
+
+export function formatWaNumber(phone?: string | null, fallback = ''): string {
+  if (!phone) return fallback;
+  const digits = phone.replace(/\D/g, '');
+  if (!digits) return fallback;
+  if (digits.startsWith('0')) {
+    return `62${digits.slice(1)}`;
+  }
+  if (digits.startsWith('8')) {
+    return `62${digits}`;
+  }
+  return digits;
+}

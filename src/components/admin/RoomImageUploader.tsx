@@ -2,6 +2,7 @@
 
 import React, { useRef, useState, useEffect } from 'react';
 import { UploadCloud, Image as ImageIcon, X, RefreshCw, CheckCircle2, AlertCircle } from 'lucide-react';
+import { resolveStorageUrl } from '@/lib/api';
 
 interface RoomImageUploaderProps {
   file?: File | null;
@@ -28,38 +29,38 @@ export const RoomImageUploader: React.FC<RoomImageUploaderProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragActive, setDragActive] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [filePreview, setFilePreview] = useState<{ file: File; url: string } | null>(null);
 
-  // Sync preview with incoming file or existing URL
   useEffect(() => {
-    if (file) {
-      const objectUrl = URL.createObjectURL(file);
-      setPreviewUrl(objectUrl);
-      return () => URL.revokeObjectURL(objectUrl);
-    } else if (existingImageUrl) {
-      setPreviewUrl(existingImageUrl);
-    } else if (value) {
-      setPreviewUrl(value);
-    } else {
-      setPreviewUrl(null);
-    }
-  }, [file, existingImageUrl, value]);
+    const currentUrl = filePreview?.url;
+    return () => {
+      if (currentUrl) {
+        URL.revokeObjectURL(currentUrl);
+      }
+    };
+  }, [filePreview]);
+
+  const previewUrl =
+    file && filePreview?.file === file
+      ? filePreview.url
+      : resolveStorageUrl(existingImageUrl) || resolveStorageUrl(value) || null;
 
   const handleSelectedFile = (selectedFile: File) => {
     setLocalError(null);
 
-    // Validasi tipe file
     const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
     if (!validTypes.includes(selectedFile.type)) {
       setLocalError('Format file tidak didukung. Gunakan JPG, PNG, atau WEBP.');
       return;
     }
 
-    // Validasi ukuran (maksimal 5MB)
     if (selectedFile.size > 5 * 1024 * 1024) {
       setLocalError('Ukuran file melebihi batas maksimal 5MB.');
       return;
     }
+
+    const objectUrl = URL.createObjectURL(selectedFile);
+    setFilePreview({ file: selectedFile, url: objectUrl });
 
     if (onChangeFile) {
       onChangeFile(selectedFile);
@@ -98,6 +99,7 @@ export const RoomImageUploader: React.FC<RoomImageUploaderProps> = ({
     if (inputRef.current) {
       inputRef.current.value = '';
     }
+    setFilePreview(null);
     if (onChangeFile) {
       onChangeFile(null);
     }
@@ -107,7 +109,6 @@ export const RoomImageUploader: React.FC<RoomImageUploaderProps> = ({
     if (onChange) {
       onChange('');
     }
-    setPreviewUrl(null);
   };
 
   const formatFileSize = (bytes: number): string => {
@@ -140,6 +141,7 @@ export const RoomImageUploader: React.FC<RoomImageUploaderProps> = ({
       {previewUrl ? (
         <div className="relative rounded-2xl overflow-hidden border border-slate-200/90 bg-slate-900 shadow-xs group transition-all">
           <div className="relative w-full h-48 sm:h-52 bg-slate-100 flex items-center justify-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={previewUrl}
               alt="Pratinjau Foto Kamar"

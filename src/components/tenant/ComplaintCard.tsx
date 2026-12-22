@@ -14,6 +14,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { Complaint, ComplaintCategory } from '@/lib/types';
+import { resolveStorageUrl } from '@/lib/api';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ComplaintTimeline } from './ComplaintTimeline';
 
@@ -39,13 +40,6 @@ export const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
   const [showImageModal, setShowImageModal] = useState(false);
   const Icon = categoryIcons[complaint.category] || AlertCircle;
   const categoryLabel = categoryLabels[complaint.category] || complaint.category;
-
-  const getFullPhotoUrl = (url?: string | null) => {
-    if (!url) return '';
-    if (url.startsWith('http')) return url;
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8001';
-    return `${apiUrl}${url.startsWith('/') ? '' : '/'}${url}`;
-  };
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-soft-card p-5 transition-all hover:border-slate-300">
@@ -116,8 +110,9 @@ export const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
               </button>
             </div>
             <div className="p-4 bg-slate-50 flex items-center justify-center max-h-[70vh] overflow-auto">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={getFullPhotoUrl(complaint.photo_url)}
+                src={resolveStorageUrl(complaint.photo_url)}
                 alt="Foto Bukti Keluhan"
                 className="max-h-[60vh] max-w-full rounded-xl object-contain shadow-sm"
               />

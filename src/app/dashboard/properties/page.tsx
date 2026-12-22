@@ -54,8 +54,8 @@ export default function PropertiesManagementPage() {
       setIsModalOpen(false);
       setSuccessMessage('Properti kosan berhasil ditambahkan.');
     },
-    onError: (err: any) => {
-      setErrorMessage(err.message || 'Gagal menambahkan properti.');
+    onError: (err: unknown) => {
+      setErrorMessage(err instanceof Error ? err.message : 'Gagal menambahkan properti.');
     },
   });
 
@@ -71,8 +71,8 @@ export default function PropertiesManagementPage() {
       setEditingProperty(null);
       setSuccessMessage('Data properti berhasil diperbarui.');
     },
-    onError: (err: any) => {
-      setErrorMessage(err.message || 'Gagal memperbarui data properti.');
+    onError: (err: unknown) => {
+      setErrorMessage(err instanceof Error ? err.message : 'Gagal memperbarui data properti.');
     },
   });
 
@@ -87,8 +87,8 @@ export default function PropertiesManagementPage() {
       setDeletingProperty(null);
       setDeleteError(null);
     },
-    onError: (err: any) => {
-      setDeleteError(err.message || 'Gagal menghapus properti. Pastikan tidak ada kamar terdaftar.');
+    onError: (err: unknown) => {
+      setDeleteError(err instanceof Error ? err.message : 'Gagal menghapus properti. Pastikan tidak ada kamar terdaftar.');
     },
   });
 

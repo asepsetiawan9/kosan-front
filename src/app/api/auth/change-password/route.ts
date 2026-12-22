@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getBackendApiUrl, getForwardedHeaders } from '@/lib/server-api';
+
+const SESSION_MAX_AGE_SECONDS = 60 * 60 * 8; // 8 jam (selaras SANCTUM_EXPIRATION=480)
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8001';
+    const apiUrl = getBackendApiUrl();
     const token = request.cookies.get('auth_token')?.value;
 
     if (!token) {
@@ -16,6 +19,7 @@ export async function POST(request: NextRequest) {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
         'Authorization': `Bearer ${token}`,
+        ...getForwardedHeaders(request),
       },
       body: JSON.stringify(body),
     });
@@ -33,15 +37,16 @@ export async function POST(request: NextRequest) {
       message: data.message || 'Kata sandi berhasil diperbarui.',
     });
 
-    const isSecure = request.nextUrl.protocol === 'https:' || request.headers.get('x-forwarded-proto') === 'https';
+    const isSecure =
+      request.nextUrl.protocol === 'https:' ||
+      request.headers.get('x-forwarded-proto') === 'https';
 
-    // Update must_change_password cookie flag to 0
     response.cookies.set('must_change_password', '0', {
       httpOnly: false,
       secure: isSecure,
       sameSite: 'lax',
       path: '/',
-      maxAge: 60 * 60 * 24 * 7,
+      maxAge: SESSION_MAX_AGE_SECONDS,
     });
 
     return response;

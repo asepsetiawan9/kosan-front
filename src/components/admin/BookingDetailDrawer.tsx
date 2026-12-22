@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { X, ExternalLink, ShieldCheck, Handshake, CheckCircle2, Loader2 } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Booking } from '@/lib/types';
-import { formatRupiah } from '@/lib/api';
+import { formatRupiah, resolveStreamUrl } from '@/lib/api';
 
 export interface NegotiateBookingPayload {
   bookingId: string;
@@ -19,34 +19,37 @@ interface BookingDetailDrawerProps {
   onClose: () => void;
   onApprove: (booking: Booking) => void;
   onReject: (booking: Booking) => void;
-  onOpenKtpModal?: (url: string, name: string) => void;
+  onOpenKtpModal?: (url: string, name: string, mime?: string | null) => void;
   onNegotiate?: (payload: NegotiateBookingPayload) => Promise<void>;
   isNegotiating?: boolean;
 }
 
-export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = ({
+interface DrawerContentProps {
+  booking: Booking;
+  onClose: () => void;
+  onApprove: (booking: Booking) => void;
+  onReject: (booking: Booking) => void;
+  onOpenKtpModal?: (url: string, name: string, mime?: string | null) => void;
+  onNegotiate?: (payload: NegotiateBookingPayload) => Promise<void>;
+  isNegotiating: boolean;
+}
+
+const BookingDetailDrawerContent: React.FC<DrawerContentProps> = ({
   booking,
   onClose,
   onApprove,
   onReject,
   onOpenKtpModal,
   onNegotiate,
-  isNegotiating = false,
+  isNegotiating,
 }) => {
-  const [offeredPrice, setOfferedPrice] = useState<number>(0);
+  const [offeredPrice, setOfferedPrice] = useState<number>(
+    Number(booking.agreed_price || booking.offered_price || booking.room?.base_price || 0)
+  );
   const [party, setParty] = useState<'calon_penghuni' | 'admin'>('calon_penghuni');
   const [notes, setNotes] = useState<string>('');
 
-  useEffect(() => {
-    if (booking) {
-      setOfferedPrice(
-        Number(booking.agreed_price || booking.offered_price || booking.room?.base_price || 0)
-      );
-      setNotes('');
-    }
-  }, [booking]);
-
-  if (!booking) return null;
+  const ktpUrl = resolveStreamUrl(booking.ktp_preview_url);
 
   const handleSaveOffer = async (acceptDeal: boolean) => {
     if (!onNegotiate || offeredPrice <= 0) return;
@@ -64,7 +67,7 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = ({
       <div className="relative w-full max-w-xl max-h-[90vh] flex flex-col bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between shrink-0">
           <h3 className="text-sm font-bold text-slate-900">
-            Detail Permohonan Booking & Negosiasi Harga
+            Detail Permohonan Booking &amp; Negosiasi Harga
           </h3>
           <button
             type="button"
@@ -236,12 +239,12 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = ({
               Berkas KTP disimpan di storage privat. Akses pratinjau dilindungi signed URL sementara (5 menit).
             </p>
 
-            {booking.ktp_preview_url ? (
+            {ktpUrl ? (
               <div className="flex items-center gap-2 pt-1">
                 {onOpenKtpModal ? (
                   <button
                     type="button"
-                    onClick={() => onOpenKtpModal(booking.ktp_preview_url!, booking.name)}
+                    onClick={() => onOpenKtpModal(ktpUrl, booking.name, booking.ktp_mime)}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition-colors shadow-xs cursor-pointer"
                   >
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
@@ -249,7 +252,7 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = ({
                   </button>
                 ) : (
                   <a
-                    href={booking.ktp_preview_url}
+                    href={ktpUrl}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition-colors shadow-xs cursor-pointer"
@@ -287,11 +290,36 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = ({
               onClick={() => onApprove(booking)}
               className="px-4 py-2 rounded-xl text-xs font-bold text-white gradient-emerald-glow shadow-xs cursor-pointer"
             >
-              Setujui & Buat Sewa
+              Setujui &amp; Buat Sewa
             </button>
           </div>
         )}
       </div>
     </div>
+  );
+};
+
+export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = ({
+  booking,
+  onClose,
+  onApprove,
+  onReject,
+  onOpenKtpModal,
+  onNegotiate,
+  isNegotiating = false,
+}) => {
+  if (!booking) return null;
+
+  return (
+    <BookingDetailDrawerContent
+      key={`${booking.id}-${booking.agreed_price ?? booking.offered_price ?? ''}`}
+      booking={booking}
+      onClose={onClose}
+      onApprove={onApprove}
+      onReject={onReject}
+      onOpenKtpModal={onOpenKtpModal}
+      onNegotiate={onNegotiate}
+      isNegotiating={isNegotiating}
+    />
   );
 };

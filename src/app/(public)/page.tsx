@@ -4,25 +4,22 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { BookingModalForm } from '@/components/public/BookingModalForm';
 import { HeroBanner } from '@/components/public/HeroBanner';
-import { RoomCard } from '@/components/public/RoomCard';
 import { PropertyCard } from '@/components/public/PropertyCard';
 import { VideoPlayer } from '@/components/ui/VideoPlayer';
-import { GoogleMapsEmbed } from '@/components/public/GoogleMapsEmbed';
 import { PublicComplaintSection } from '@/components/public/PublicComplaintSection';
-import { Room, Property, PropertyMedia, SiteSettings, FeatureItem } from '@/lib/types';
-import { 
-  Wifi, 
-  Shield, 
-  Coffee, 
-  DoorClosed, 
+import { useSiteSettings } from '@/components/public/SiteSettingsProvider';
+import { formatWaNumber } from '@/lib/api';
+import { Room, Property, PropertyMedia, FeatureItem } from '@/lib/types';
+import {
+  Wifi,
+  Shield,
+  Coffee,
   ChevronRight,
   Wind,
   MapPin,
-  CalendarCheck,
   Building2,
   Video,
   Sparkles,
-  ExternalLink,
   Car,
   Bed,
   Bath,
@@ -35,7 +32,7 @@ import {
   Camera,
   Heart,
   Clock,
-  Users
+  Users,
 } from 'lucide-react';
 
 const ICON_MAP: Record<string, React.ElementType> = {
@@ -62,43 +59,22 @@ const ICON_MAP: Record<string, React.ElementType> = {
 };
 
 export default function LandingPage() {
-  const [rooms, setRooms] = useState<Room[]>([]);
+  const siteSettings = useSiteSettings();
   const [properties, setProperties] = useState<Property[]>([]);
   const [featuredVideo, setFeaturedVideo] = useState<{ media: PropertyMedia; property: Property } | null>(null);
-  const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [selectedRoomForBooking, setSelectedRoomForBooking] = useState<Room | null>(null);
 
   useEffect(() => {
+    let active = true;
+
     async function fetchData() {
       try {
-        // Fetch site settings
-        fetch('/api/proxy/public/site-settings')
-          .then((r) => (r.ok ? r.json() : null))
-          .then((j) => {
-            if (j?.data) setSiteSettings(j.data);
-          })
-          .catch(() => {});
-
-        // Fetch rooms (all rooms, backend filters out occupied)
-        const roomsRes = await fetch('/api/proxy/public/rooms?all=1');
-        if (roomsRes.ok) {
-          const json = await roomsRes.json();
-          // Pertahanan berlapis: filter frontend pastikan kamar terisi/maintenance tidak tampil
-          const safeRooms = (json.data || []).filter(
-            (r: Room) => r.status !== 'terisi' && r.status !== 'maintenance'
-          );
-          setRooms(safeRooms);
-        }
-
-        // Fetch properties
-        const propRes = await fetch('/api/proxy/public/properties');
-        if (propRes.ok) {
+        const propRes = await fetch('/api/proxy/public/properties?all=1');
+        if (propRes.ok && active) {
           const json = await propRes.json();
           const props: Property[] = json.data || [];
           setProperties(props);
 
-          // Find first featured or available video
           for (const p of props) {
             const vid = p.media?.find((m) => m.media_type === 'video');
             if (vid) {
@@ -109,12 +85,14 @@ export default function LandingPage() {
         }
       } catch (err) {
         console.error('Gagal mengambil data beranda:', err);
-      } finally {
-        setIsLoading(false);
       }
     }
 
     fetchData();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const featuresList: FeatureItem[] =
@@ -168,13 +146,12 @@ export default function LandingPage() {
     'Pengelola kami siap membantu menjawab pertanyaan seputar ketersediaan kamar, survei lokasi langsung, atau tata tertib kos.';
   const contactCtaLabel = siteSettings?.contact_cta_label || 'Chat WhatsApp Pengelola';
 
-  const rawWa = siteSettings?.contact_whatsapp || '6281234567890';
-  const cleanWa = rawWa.replace(/\D/g, '');
+  const cleanWa = formatWaNumber(siteSettings?.contact_whatsapp);
   const waMsg = encodeURIComponent(
     siteSettings?.contact_wa_message ||
-      'Halo Pengelola KosanKu, saya tertarik dengan informasi kamar kos.'
+      `Halo Pengelola ${siteSettings?.site_name || 'Anugrah Cikarang Group'}, saya tertarik dengan informasi kamar kos.`
   );
-  const waUrl = `https://wa.me/${cleanWa || '6281234567890'}?text=${waMsg}`;
+  const waUrl = cleanWa ? `https://wa.me/${cleanWa}?text=${waMsg}` : '/properti';
 
   return (
     <>
@@ -258,8 +235,6 @@ export default function LandingPage() {
         </section>
       )}
 
-      {/* SECTION KAMAR PUBLIK DISEMBUNYIKAN SEMENTARA SESUAI INSTRUKSI */}
-
       {/* VALUE PROPOSITIONS / FASILITAS */}
       <section id="fasilitas" className="py-16 bg-white border-y border-slate-200/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -315,14 +290,23 @@ export default function LandingPage() {
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-3 shrink-0">
-            <a
-              href={waUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm font-bold text-white gradient-emerald-glow shadow-emerald-glow hover:opacity-95 transition-all"
-            >
-              {contactCtaLabel}
-            </a>
+            {cleanWa ? (
+              <a
+                href={waUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm font-bold text-white gradient-emerald-glow shadow-emerald-glow hover:opacity-95 transition-all"
+              >
+                {contactCtaLabel}
+              </a>
+            ) : (
+              <Link
+                href="/properti"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm font-bold text-white gradient-emerald-glow shadow-emerald-glow hover:opacity-95 transition-all"
+              >
+                {contactCtaLabel}
+              </Link>
+            )}
             <Link
               href="/properti"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 transition-colors"

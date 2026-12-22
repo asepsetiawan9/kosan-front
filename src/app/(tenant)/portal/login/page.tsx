@@ -1,14 +1,14 @@
 'use client';
 
 import React, { Suspense, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Building, Lock, ArrowRight, ShieldCheck, Mail, AlertCircle, Loader2 } from 'lucide-react';
+import { getSafeRedirectPath } from '@/lib/auth';
 
 function TenantLoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectUrl = searchParams.get('from') || '/portal/dashboard';
+  const redirectUrl = getSafeRedirectPath(searchParams.get('from'), '/portal/dashboard');
 
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
@@ -34,9 +34,9 @@ function TenantLoginForm() {
       }
 
       if (data.must_change_password) {
-        window.location.href = '/portal/change-password';
+        window.location.assign('/portal/change-password');
       } else {
-        window.location.href = redirectUrl;
+        window.location.assign(redirectUrl);
       }
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Terjadi kesalahan sistem.');
@@ -118,8 +118,8 @@ function TenantLoginForm() {
       <div className="mt-6 pt-6 border-t border-slate-100 text-center">
         <p className="text-xs text-slate-500">
           Belum punya kamar?{' '}
-          <Link href="/kamar" className="font-bold text-indigo-600 hover:text-indigo-700">
-            Pilih Kamar & Booking Online
+          <Link href="/properti" className="font-bold text-indigo-600 hover:text-indigo-700">
+            Pilih Properti & Booking Online
           </Link>
         </p>
       </div>

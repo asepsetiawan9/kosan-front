@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -160,45 +160,23 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
     },
   ];
 
-  // Initialize open groups based on active route
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
-    const initial: Record<string, boolean> = {
-      'property-management': true,
-      'tenant-management': true,
-      'billing-management': true,
-      'invoice-management': true,
-    };
-    return initial;
-  });
+  const [manualToggle, setManualToggle] = useState<
+    Record<string, { open: boolean; path: string }>
+  >({});
 
-  // Automatically expand group containing active route if it was closed
-  useEffect(() => {
-    setOpenGroups((prev) => {
-      let hasChanges = false;
-      const updated = { ...prev };
+  const isGroupExpanded = (groupId: string, hasActiveChild: boolean): boolean => {
+    const entry = manualToggle[groupId];
+    if (!entry) return true;
+    if (entry.path === pathname) return entry.open;
+    if (hasActiveChild) return true;
+    return entry.open;
+  };
 
-      navigationSections.forEach((section) => {
-        section.items.forEach((item) => {
-          if (item.type === 'group') {
-            const hasActiveChild = item.children.some(
-              (child) => pathname === child.href || pathname.startsWith(child.href + '/')
-            );
-            if (hasActiveChild && !updated[item.id]) {
-              updated[item.id] = true;
-              hasChanges = true;
-            }
-          }
-        });
-      });
-
-      return hasChanges ? updated : prev;
-    });
-  }, [pathname]);
-
-  const toggleGroup = (groupId: string) => {
-    setOpenGroups((prev) => ({
+  const toggleGroup = (groupId: string, hasActiveChild: boolean) => {
+    const currentOpen = isGroupExpanded(groupId, hasActiveChild);
+    setManualToggle((prev) => ({
       ...prev,
-      [groupId]: !prev[groupId],
+      [groupId]: { open: !currentOpen, path: pathname },
     }));
   };
 
@@ -275,10 +253,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
 
                 // Group with Sub-menus
                 const GroupIcon = item.icon;
-                const isExpanded = !!openGroups[item.id];
                 const hasActiveChild = item.children.some(
                   (child) => pathname === child.href || pathname.startsWith(child.href + '/')
                 );
+                const isExpanded = isGroupExpanded(item.id, hasActiveChild);
                 const groupBadgeCount = item.children.reduce((acc, curr) => acc + (curr.badge ?? 0), 0);
 
                 return (
@@ -286,7 +264,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                     {/* Group Header Button */}
                     <button
                       type="button"
-                      onClick={() => toggleGroup(item.id)}
+                      onClick={() => toggleGroup(item.id, hasActiveChild)}
                       className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all duration-150 text-left select-none ${
                         hasActiveChild
                           ? 'text-teal-900 font-semibold bg-teal-50/40'

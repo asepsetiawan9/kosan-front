@@ -9,7 +9,7 @@ import { formatRupiah } from '@/lib/api';
 interface BookingTableProps {
   bookings: Booking[];
   isLoading: boolean;
-  error?: any;
+  error?: Error | null;
   onSelectBooking: (booking: Booking) => void;
   onApprove: (booking: Booking) => void;
   onReject: (booking: Booking) => void;

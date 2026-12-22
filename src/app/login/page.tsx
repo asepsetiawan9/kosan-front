@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -9,6 +9,7 @@ import { Building2, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
+import { getSafeRedirectPath } from '@/lib/auth';
 
 const loginSchema = z.object({
   email: z.string().email('Format email tidak valid'),
@@ -17,8 +18,9 @@ const loginSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
-export default function LoginPage() {
-  const router = useRouter();
+function AdminLoginForm() {
+  const searchParams = useSearchParams();
+  const redirectUrl = getSafeRedirectPath(searchParams.get('from'), '/dashboard');
   const [serverError, setServerError] = useState<string | null>(null);
 
   const {
@@ -48,12 +50,61 @@ export default function LoginPage() {
         throw new Error(data.message || 'Login gagal.');
       }
 
-      window.location.href = '/dashboard';
+      window.location.assign(redirectUrl);
     } catch (err: unknown) {
       setServerError(err instanceof Error ? err.message : 'Terjadi kesalahan sistem.');
     }
   };
 
+  return (
+    <Card className="border border-slate-200/80 shadow-soft-modal bg-white">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        {serverError && (
+          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
+            {serverError}
+          </div>
+        )}
+
+        <div>
+          <div className="relative">
+            <Input
+              label="Email Administrator"
+              type="email"
+              placeholder="nama@domain.com"
+              error={errors.email?.message}
+              {...register('email')}
+            />
+          </div>
+        </div>
+
+        <div>
+          <div className="relative">
+            <Input
+              label="Kata Sandi"
+              type="password"
+              placeholder="••••••••"
+              error={errors.password?.message}
+              {...register('password')}
+            />
+          </div>
+        </div>
+
+        <div className="pt-2">
+          <Button
+            type="submit"
+            className="w-full py-3 text-sm font-semibold shadow-emerald-glow"
+            isLoading={isSubmitting}
+          >
+            Masuk ke Dashboard
+            <ArrowRight className="w-4 h-4 ml-1" />
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-slate-50 relative overflow-hidden">
       {/* Background Decorative Soft Gradients */}
@@ -69,50 +120,9 @@ export default function LoginPage() {
           <p className="text-sm text-slate-500 mt-1">Masuk untuk mengelola kamar, penyewa, dan keuangan</p>
         </div>
 
-        <Card className="border border-slate-200/80 shadow-soft-modal bg-white">
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            {serverError && (
-              <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
-                {serverError}
-              </div>
-            )}
-
-            <div>
-              <div className="relative">
-                <Input
-                  label="Email Administrator"
-                  type="email"
-                  placeholder="nama@domain.com"
-                  error={errors.email?.message}
-                  {...register('email')}
-                />
-              </div>
-            </div>
-
-            <div>
-              <div className="relative">
-                <Input
-                  label="Kata Sandi"
-                  type="password"
-                  placeholder="••••••••"
-                  error={errors.password?.message}
-                  {...register('password')}
-                />
-              </div>
-            </div>
-
-            <div className="pt-2">
-              <Button
-                type="submit"
-                className="w-full py-3 text-sm font-semibold shadow-emerald-glow"
-                isLoading={isSubmitting}
-              >
-                Masuk ke Dashboard
-                <ArrowRight className="w-4 h-4 ml-1" />
-              </Button>
-            </div>
-          </form>
-        </Card>
+        <Suspense fallback={<div className="p-8 text-center text-sm text-slate-400">Memuat formulir...</div>}>
+          <AdminLoginForm />
+        </Suspense>
       </div>
     </div>
   );

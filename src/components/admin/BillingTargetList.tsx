@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { BillingTarget } from '@/lib/types';
 import { formatRupiah } from '@/lib/api';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/Button';
 import {
   Send,
   Search,
-  ExternalLink,
   Smartphone,
   CheckSquare,
   Square,
@@ -40,8 +39,18 @@ export const BillingTargetList: React.FC<BillingTargetListProps> = ({
 }) => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
+  const validTargetIds = useMemo(
+    () => new Set(targets.map((t) => t.tenancy_id)),
+    [targets]
+  );
+
+  const activeSelectedIds = useMemo(
+    () => selectedIds.filter((id) => validTargetIds.has(id)),
+    [selectedIds, validTargetIds]
+  );
+
   const handleSelectAll = () => {
-    if (selectedIds.length === targets.length) {
+    if (activeSelectedIds.length === targets.length) {
       setSelectedIds([]);
     } else {
       setSelectedIds(targets.map((t) => t.tenancy_id));
@@ -49,10 +58,10 @@ export const BillingTargetList: React.FC<BillingTargetListProps> = ({
   };
 
   const handleToggleSelect = (id: string) => {
-    if (selectedIds.includes(id)) {
-      setSelectedIds(selectedIds.filter((item) => item !== id));
+    if (activeSelectedIds.includes(id)) {
+      setSelectedIds(activeSelectedIds.filter((item) => item !== id));
     } else {
-      setSelectedIds([...selectedIds, id]);
+      setSelectedIds([...activeSelectedIds, id]);
     }
   };
 
@@ -111,16 +120,16 @@ export const BillingTargetList: React.FC<BillingTargetListProps> = ({
         </div>
 
         {/* Selected count info */}
-        {selectedIds.length > 0 && (
+        {activeSelectedIds.length > 0 && (
           <div className="flex items-center gap-2 w-full sm:w-auto bg-emerald-50 text-emerald-900 border border-emerald-200 px-3 py-1.5 rounded-xl text-xs font-medium justify-between sm:justify-start">
             <span>
-              <strong>{selectedIds.length}</strong> dipilih
+              <strong>{activeSelectedIds.length}</strong> dipilih
             </span>
             <div className="flex items-center gap-2">
               <Button
                 size="sm"
                 variant="primary"
-                onClick={() => onBulkSend(selectedIds)}
+                onClick={() => onBulkSend(activeSelectedIds)}
                 className="text-xs bg-emerald-600 hover:bg-emerald-700 h-7 px-2.5 flex items-center gap-1"
               >
                 <Smartphone className="w-3 h-3" />
@@ -150,7 +159,7 @@ export const BillingTargetList: React.FC<BillingTargetListProps> = ({
                     disabled={targets.length === 0}
                     className="p-1 text-slate-400 hover:text-slate-700"
                   >
-                    {selectedIds.length === targets.length && targets.length > 0 ? (
+                    {activeSelectedIds.length === targets.length && targets.length > 0 ? (
                       <CheckSquare className="w-4 h-4 text-emerald-600" />
                     ) : (
                       <Square className="w-4 h-4" />
@@ -189,7 +198,7 @@ export const BillingTargetList: React.FC<BillingTargetListProps> = ({
                 </tr>
               ) : (
                 targets.map((target) => {
-                  const isChecked = selectedIds.includes(target.tenancy_id);
+                  const isChecked = activeSelectedIds.includes(target.tenancy_id);
 
                   return (
                     <tr

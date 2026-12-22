@@ -44,6 +44,15 @@ export const RoomTable: React.FC<RoomTableProps> = ({
       );
     }
 
+    if (room.status === 'dipesan') {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+          Dipesan
+        </span>
+      );
+    }
+
     if (room.status === 'maintenance') {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">

@@ -14,7 +14,13 @@ export type BadgeType =
   | 'terlambat'
   | 'dibatalkan'
   | 'aktif'
-  | 'selesai';
+  | 'selesai'
+  | 'draf'
+  | 'dikirim'
+  | 'ditandatangani'
+  | 'pending'
+  | 'success'
+  | 'failed';
 
 interface StatusBadgeProps {
   status: BadgeType | string;
@@ -129,6 +135,46 @@ const statusConfigs: Record<
   },
   ditolak: {
     label: 'Ditolak',
+    bg: 'bg-rose-50 border-rose-200/80',
+    text: 'text-rose-800',
+    dot: 'bg-rose-500',
+  },
+
+  // Status Kontrak Sewa
+  draf: {
+    label: 'Draf',
+    bg: 'bg-slate-100 border-slate-200',
+    text: 'text-slate-700',
+    dot: 'bg-slate-400',
+  },
+  dikirim: {
+    label: 'Dikirim',
+    bg: 'bg-sky-50 border-sky-200/80',
+    text: 'text-sky-800',
+    dot: 'bg-sky-500',
+  },
+  ditandatangani: {
+    label: 'Ditandatangani',
+    bg: 'bg-emerald-50 border-emerald-200/80',
+    text: 'text-emerald-800',
+    dot: 'bg-emerald-500',
+  },
+
+  // Status Pembayaran
+  pending: {
+    label: 'Menunggu',
+    bg: 'bg-amber-50 border-amber-200/80',
+    text: 'text-amber-800',
+    dot: 'bg-amber-500',
+  },
+  success: {
+    label: 'Berhasil',
+    bg: 'bg-emerald-50 border-emerald-200/80',
+    text: 'text-emerald-800',
+    dot: 'bg-emerald-500',
+  },
+  failed: {
+    label: 'Gagal',
     bg: 'bg-rose-50 border-rose-200/80',
     text: 'text-rose-800',
     dot: 'bg-rose-500',

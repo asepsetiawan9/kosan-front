@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { DocumentType, TenantDocument } from '@/lib/types';
+import { resolveStreamUrl } from '@/lib/api';
 
 interface DocumentCardProps {
   type: DocumentType;
@@ -133,7 +134,14 @@ export const DocumentCard: React.FC<DocumentCardProps> = ({
               {document.stream_url && (
                 <button
                   type="button"
-                  onClick={() => onPreviewClick ? onPreviewClick(document) : window.open(document.stream_url, '_blank')}
+                  onClick={() => {
+                    if (onPreviewClick) {
+                      onPreviewClick(document);
+                    } else {
+                      const resolvedUrl = resolveStreamUrl(document.stream_url);
+                      if (resolvedUrl) window.open(resolvedUrl, '_blank');
+                    }
+                  }}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 transition-colors cursor-pointer"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />

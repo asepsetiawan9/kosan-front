@@ -1,20 +1,15 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/ui/Modal';
 import { PaginationBar } from '@/components/ui/PaginationBar';
 import {
   History,
   ArrowLeft,
-  Smartphone,
-  Calendar,
-  Building,
-  User,
-  MessageSquare,
   AlertCircle,
   Copy,
   Check,
@@ -58,43 +53,27 @@ interface PaginationData {
 }
 
 export default function BillingHistoryPage() {
-  const [logs, setLogs] = useState<BillingLogItem[]>([]);
-  const [pagination, setPagination] = useState<PaginationData | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [perPage, setPerPage] = useState<number>(20);
   const [searchTerm, setSearchTerm] = useState<string>('');
-  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedLog, setSelectedLog] = useState<BillingLogItem | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
 
-  const loadHistory = async (
-    page: number = 1,
-    nextPerPage: number = perPage,
-    search: string = searchTerm
-  ) => {
-    setIsLoading(true);
-    try {
+  const { data: pagination, isLoading } = useQuery<PaginationData>({
+    queryKey: ['billing-history', currentPage, perPage, searchTerm],
+    queryFn: () => {
       const params = new URLSearchParams({
-        page: String(page),
-        per_page: String(nextPerPage),
+        page: String(currentPage),
+        per_page: String(perPage),
       });
-      if (search.trim()) {
-        params.append('search', search.trim());
+      if (searchTerm.trim()) {
+        params.append('search', searchTerm.trim());
       }
-      const res = await apiRequest<PaginationData>(`admin/billing/history?${params.toString()}`);
-      setLogs(res.data);
-      setPagination(res);
-      setCurrentPage(res.current_page);
-    } catch (err) {
-      console.error('Failed to load billing history', err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+      return apiRequest<PaginationData>(`admin/billing/history?${params.toString()}`);
+    },
+  });
 
-  useEffect(() => {
-    loadHistory(1, perPage, searchTerm);
-  }, [searchTerm]);
+  const logs = pagination?.data ?? [];
 
   const handleCopyMessage = async (msg: string) => {
     await navigator.clipboard.writeText(msg);
@@ -147,9 +126,9 @@ export default function BillingHistoryPage() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-200/80 text-slate-500 uppercase tracking-wider font-semibold text-[11px]">
-                <th className="py-3 px-4">Waktu & Tanggal</th>
-                <th className="py-3 px-3">Kamar & Properti</th>
-                <th className="py-3 px-3">Penghuni & No. HP</th>
+                <th className="py-3 px-4">Waktu &amp; Tanggal</th>
+                <th className="py-3 px-3">Kamar &amp; Properti</th>
+                <th className="py-3 px-3">Penghuni &amp; No. HP</th>
                 <th className="py-3 px-3">Format Pesan</th>
                 <th className="py-3 px-3">Cuplikan Pesan</th>
                 <th className="py-3 px-3">Petugas</th>
@@ -265,11 +244,11 @@ export default function BillingHistoryPage() {
             meta={pagination}
             displayedCount={logs.length}
             itemLabel="riwayat penagihan"
-            onPageChange={(p) => loadHistory(p, perPage, searchTerm)}
+            onPageChange={(p) => setCurrentPage(p)}
             perPage={perPage}
             onPerPageChange={(nextPerPage) => {
               setPerPage(nextPerPage);
-              loadHistory(1, nextPerPage, searchTerm);
+              setCurrentPage(1);
             }}
             className="rounded-none border-0 border-t border-slate-100 shadow-none"
           />

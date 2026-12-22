@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Receipt,
@@ -42,11 +42,12 @@ export const FinanceBillingHub: React.FC<FinanceBillingHubProps> = ({
   initialTab,
   initialFinanceView = 'cashflow',
 }) => {
-  const [activeTab, setActiveTab] = useState<FinanceHubTab>(initialTab);
+  const [tabState, setTabState] = useState<{ base: FinanceHubTab; current: FinanceHubTab }>({
+    base: initialTab,
+    current: initialTab,
+  });
 
-  useEffect(() => {
-    setActiveTab(initialTab);
-  }, [initialTab]);
+  const activeTab = tabState.base === initialTab ? tabState.current : initialTab;
 
   const { data: pendingMeta } = useQuery<{ data: Payment[]; meta?: PaginationMeta }>({
     queryKey: ['payments-pending-count'],
@@ -56,7 +57,7 @@ export const FinanceBillingHub: React.FC<FinanceBillingHubProps> = ({
   const pendingPaymentsCount = pendingMeta?.meta?.total ?? 0;
 
   const handleTabClick = (nextTab: FinanceHubTab) => {
-    setActiveTab(nextTab);
+    setTabState({ base: initialTab, current: nextTab });
     if (typeof window !== 'undefined') {
       const targetUrl = TAB_ROUTES[nextTab];
       if (window.location.pathname + window.location.search !== targetUrl) {

@@ -210,7 +210,10 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
               {...register('status')}
             >
               <option value="kosong">Kosong (Tersedia untuk disewa)</option>
-              <option value="terisi">Terisi (Sedang ada penyewa)</option>
+              <option value="dipesan">Dipesan (Booking ditahan)</option>
+              {editingRoom.status === 'terisi' && (
+                <option value="terisi">Terisi (Sedang ada penyewa)</option>
+              )}
               <option value="maintenance">Perbaikan (Maintenance)</option>
             </Select>
             {editingRoom.status === 'terisi' && (

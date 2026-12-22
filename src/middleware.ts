@@ -4,7 +4,9 @@ import type { NextRequest } from 'next/server';
 export function middleware(request: NextRequest) {
   const token = request.cookies.get('auth_token')?.value;
   const userRole = request.cookies.get('user_role')?.value;
-  const mustChangePassword = request.cookies.get('must_change_password')?.value === '1';
+  const mustChangePasswordCookie = request.cookies.get('must_change_password')?.value;
+  const mustChangePassword =
+    mustChangePasswordCookie === '1' || mustChangePasswordCookie === 'true';
   const { pathname } = request.nextUrl;
 
   // 1. Proteksi rute admin (/dashboard/*)
@@ -14,15 +16,25 @@ export function middleware(request: NextRequest) {
       loginUrl.searchParams.set('from', pathname);
       return NextResponse.redirect(loginUrl);
     }
+    if (userRole === 'penyewa') {
+      return NextResponse.redirect(new URL('/portal/dashboard', request.url));
+    }
+    if (userRole !== 'admin') {
+      return NextResponse.redirect(new URL('/login', request.url));
+    }
   }
 
-  // Jika sudah login dan mengakses /login admin
-  if (pathname === '/login' && token && userRole !== 'penyewa') {
+  // Jika sudah login sebagai admin dan mengakses /login admin
+  if (pathname === '/login' && token && userRole === 'admin') {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
   // 2. Proteksi rute portal penghuni (/portal/*)
   if (pathname.startsWith('/portal')) {
+    if (token && userRole === 'admin') {
+      return NextResponse.redirect(new URL('/dashboard', request.url));
+    }
+
     // Halaman login penghuni
     if (pathname === '/portal/login') {
       if (token) {

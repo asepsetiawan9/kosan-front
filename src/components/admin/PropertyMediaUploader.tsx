@@ -133,8 +133,8 @@ export function PropertyMediaUploader({
 
       onSuccess();
       onClose();
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Terjadi kesalahan saat menyimpan media.');
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : 'Terjadi kesalahan saat menyimpan media.');
     } finally {
       setIsLoading(false);
     }

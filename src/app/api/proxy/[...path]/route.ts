@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8001';
+import { getBackendApiUrl, getForwardedHeaders } from '@/lib/server-api';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
   const { path } = await params;
@@ -30,12 +29,13 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 async function handleProxy(request: NextRequest, pathArray: string[], method: string) {
   const path = pathArray.join('/');
   const search = request.nextUrl.search;
-  const targetUrl = `${API_URL}/api/${path}${search}`;
+  const targetUrl = `${getBackendApiUrl()}/api/${path}${search}`;
 
   const token = request.cookies.get('auth_token')?.value;
 
   const headers: Record<string, string> = {
     'Accept': 'application/json',
+    ...getForwardedHeaders(request),
   };
 
   if (token) {

@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useQueryClient } from '@tanstack/react-query';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BillingStatCards } from '@/components/admin/BillingStatCards';
 import { BillingDueTimeline } from '@/components/admin/BillingDueTimeline';
 import { BillingTargetList } from '@/components/admin/BillingTargetList';
@@ -30,20 +31,22 @@ interface BillingSummaryData {
   total_target: number;
 }
 
-export default function BillingCenterPage() {
-  const queryClient = useQueryClient();
-  const [summary, setSummary] = useState<BillingSummaryData>({
-    jatuh_tempo_hari_ini: 0,
-    mendekati: 0,
-    tunggakan: 0,
-    lunas_bulan_ini: 0,
-    total_target: 0,
-  });
+const VALID_BILLING_FILTERS = new Set([
+  'all',
+  'jatuh_tempo_hari_ini',
+  'mendekati',
+  'tunggakan',
+  'lunas',
+]);
 
-  const [targets, setTargets] = useState<BillingTarget[]>([]);
-  const [templates, setTemplates] = useState<BillingTemplate[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [activeFilter, setActiveFilter] = useState<string>('all');
+function BillingCenterContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
+
+  const rawStatus = searchParams.get('status') || 'all';
+  const activeFilter = VALID_BILLING_FILTERS.has(rawStatus) ? rawStatus : 'all';
+
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [page, setPage] = useState<number>(1);
   const [perPage, setPerPage] = useState<number>(20);
@@ -55,32 +58,52 @@ export default function BillingCenterPage() {
   const [markingInvoiceId, setMarkingInvoiceId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const loadData = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const [summaryRes, targetsRes, templatesRes] = await Promise.all([
-        apiRequest<{ data: BillingSummaryData }>('admin/billing/summary'),
-        apiRequest<{ data: BillingTarget[] }>(
-          `admin/billing/targets?status=${activeFilter === 'all' ? '' : activeFilter}&search=${encodeURIComponent(
-            searchQuery
-          )}`
-        ),
-        apiRequest<{ data: BillingTemplate[] }>('admin/billing/templates'),
-      ]);
+  const summaryQuery = useQuery<{ data: BillingSummaryData }>({
+    queryKey: ['billing-summary'],
+    queryFn: () => apiRequest<{ data: BillingSummaryData }>('admin/billing/summary'),
+  });
 
-      setSummary(summaryRes.data);
-      setTargets(targetsRes.data);
-      setTemplates(templatesRes.data);
-    } catch (err) {
-      console.error('Failed to load billing data', err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [activeFilter, searchQuery]);
+  const targetsQuery = useQuery<{ data: BillingTarget[] }>({
+    queryKey: ['billing-targets', activeFilter, searchQuery],
+    queryFn: () =>
+      apiRequest<{ data: BillingTarget[] }>(
+        `admin/billing/targets?status=${activeFilter === 'all' ? '' : activeFilter}&search=${encodeURIComponent(
+          searchQuery
+        )}`
+      ),
+  });
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  const templatesQuery = useQuery<{ data: BillingTemplate[] }>({
+    queryKey: ['billing-templates'],
+    queryFn: () => apiRequest<{ data: BillingTemplate[] }>('admin/billing/templates'),
+  });
+
+  const summary = summaryQuery.data?.data ?? {
+    jatuh_tempo_hari_ini: 0,
+    mendekati: 0,
+    tunggakan: 0,
+    lunas_bulan_ini: 0,
+    total_target: 0,
+  };
+  const targets = targetsQuery.data?.data ?? [];
+  const templates = templatesQuery.data?.data ?? [];
+  const isLoading = summaryQuery.isLoading || targetsQuery.isLoading;
+
+  const refreshBillingData = () => {
+    queryClient.invalidateQueries({ queryKey: ['billing-summary'] });
+    queryClient.invalidateQueries({ queryKey: ['billing-targets'] });
+    queryClient.invalidateQueries({ queryKey: ['billing-targets-urgent'] });
+    queryClient.invalidateQueries({ queryKey: ['billing-history'] });
+  };
+
+  const handleFilterChange = (nextFilter: string) => {
+    setPage(1);
+    const nextUrl =
+      nextFilter === 'all'
+        ? '/dashboard/billing'
+        : `/dashboard/billing?status=${encodeURIComponent(nextFilter)}`;
+    router.replace(nextUrl, { scroll: false });
+  };
 
   const handleOpenPreview = (target: BillingTarget) => {
     setPreviewTarget(target);
@@ -110,7 +133,7 @@ export default function BillingCenterPage() {
         queryClient.invalidateQueries({ queryKey: ['tenancy-invoices'] }),
         queryClient.invalidateQueries({ queryKey: ['unpaid-invoices-for-payment'] }),
       ]);
-      loadData();
+      refreshBillingData();
       setFeedback({
         type: 'success',
         message: `Tagihan Kamar ${target.room_number} (${target.tenant_name}) ditandai Lunas dan masuk ke Riwayat Pembayaran.`,
@@ -148,11 +171,15 @@ export default function BillingCenterPage() {
           <Button
             size="sm"
             variant="outline"
-            onClick={loadData}
-            disabled={isLoading}
+            onClick={refreshBillingData}
+            disabled={isLoading || targetsQuery.isFetching}
             className="text-xs h-9"
           >
-            <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw
+              className={`w-3.5 h-3.5 mr-1.5 ${
+                isLoading || targetsQuery.isFetching ? 'animate-spin' : ''
+              }`}
+            />
             Perbarui Data
           </Button>
 
@@ -203,14 +230,14 @@ export default function BillingCenterPage() {
       <BillingStatCards
         summary={summary}
         activeFilter={activeFilter}
-        onSelectFilter={(filter) => setActiveFilter(filter)}
+        onSelectFilter={handleFilterChange}
       />
 
       {/* Filter Timeline Tabs */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2">
         <BillingDueTimeline
           activeFilter={activeFilter}
-          onFilterChange={(filter) => setActiveFilter(filter)}
+          onFilterChange={handleFilterChange}
           counts={{
             all: summary.total_target,
             jatuh_tempo_hari_ini: summary.jatuh_tempo_hari_ini,
@@ -265,7 +292,7 @@ export default function BillingCenterPage() {
         onClose={() => setPreviewTarget(null)}
         target={previewTarget}
         templates={templates}
-        onBillingSent={loadData}
+        onBillingSent={refreshBillingData}
       />
 
       {/* Bulk Processing Modal */}
@@ -274,8 +301,16 @@ export default function BillingCenterPage() {
         onClose={() => setIsBulkModalOpen(false)}
         selectedTenancyIds={bulkSelectedIds}
         templates={templates}
-        onFinished={loadData}
+        onFinished={refreshBillingData}
       />
     </div>
+  );
+}
+
+export default function BillingCenterPage() {
+  return (
+    <Suspense fallback={<div className="p-12 text-center text-sm text-slate-400">Memuat pusat penagihan...</div>}>
+      <BillingCenterContent />
+    </Suspense>
   );
 }

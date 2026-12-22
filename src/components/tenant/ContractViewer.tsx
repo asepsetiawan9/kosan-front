@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Contract } from '@/lib/types';
+import { resolveStreamUrl } from '@/lib/api';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -60,10 +61,10 @@ export default function ContractViewer({ contract, onSignSuccess }: ContractView
       if (onSignSuccess) {
         onSignSuccess();
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setSignMessage({
         type: 'error',
-        text: err.message || 'Terjadi kesalahan sistem saat memproses tanda tangan.',
+        text: err instanceof Error ? err.message : 'Terjadi kesalahan sistem saat memproses tanda tangan.',
       });
     } finally {
       setIsSigning(false);
@@ -71,6 +72,7 @@ export default function ContractViewer({ contract, onSignSuccess }: ContractView
   };
 
   const isSigned = contract.status === 'ditandatangani' || contract.is_signed;
+  const contractStreamUrl = resolveStreamUrl(contract.stream_url);
 
   return (
     <div className="space-y-6">
@@ -106,16 +108,18 @@ export default function ContractViewer({ contract, onSignSuccess }: ContractView
 
           <div className="flex items-center gap-2">
             {isSigned ? (
-              <a
-                href={contract.stream_url}
-                target="_blank"
-                rel="noreferrer"
-                download
-                className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-medium shadow-sm shadow-emerald-600/20 transition-all"
-              >
-                <Download className="w-4 h-4" />
-                Unduh Salinan Sah (PDF)
-              </a>
+              contractStreamUrl ? (
+                <a
+                  href={contractStreamUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  download
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-medium shadow-sm shadow-emerald-600/20 transition-all"
+                >
+                  <Download className="w-4 h-4" />
+                  Unduh Salinan Sah (PDF)
+                </a>
+              ) : null
             ) : (
               <Button
                 onClick={() => setIsSignModalOpen(true)}
@@ -202,22 +206,26 @@ export default function ContractViewer({ contract, onSignSuccess }: ContractView
             <FileText className="w-4 h-4 text-teal-700" />
             <span>Pratinjau Lembar Kontrak Resmi</span>
           </div>
-          <a
-            href={contract.stream_url}
-            target="_blank"
-            rel="noreferrer"
-            className="text-xs text-teal-700 hover:text-teal-800 font-medium inline-flex items-center gap-1"
-          >
-            Buka di Tab Baru <ExternalLink className="w-3 h-3" />
-          </a>
+          {contractStreamUrl && (
+            <a
+              href={contractStreamUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs text-teal-700 hover:text-teal-800 font-medium inline-flex items-center gap-1"
+            >
+              Buka di Tab Baru <ExternalLink className="w-3 h-3" />
+            </a>
+          )}
         </div>
 
         <div className="w-full h-[650px] bg-slate-100 relative">
-          <iframe
-            src={`${contract.stream_url}#toolbar=0`}
-            className="w-full h-full border-none"
-            title="Dokumen Kontrak Sewa"
-          />
+          {contractStreamUrl && (
+            <iframe
+              src={`${contractStreamUrl}#toolbar=0`}
+              className="w-full h-full border-none"
+              title="Dokumen Kontrak Sewa"
+            />
+          )}
         </div>
       </div>
 

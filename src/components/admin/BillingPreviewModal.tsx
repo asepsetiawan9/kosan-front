@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { BillingTarget, BillingTemplate } from '@/lib/types';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
-import { formatRupiah, apiRequest } from '@/lib/api';
+import { formatRupiah, formatWaNumber, apiRequest } from '@/lib/api';
 import { Copy, ExternalLink, Check, Send, Sparkles, MessageSquare } from 'lucide-react';
 
 interface BillingPreviewModalProps {
@@ -22,28 +23,21 @@ export const BillingPreviewModal: React.FC<BillingPreviewModalProps> = ({
   templates,
   onBillingSent,
 }) => {
+  const defaultTemplateId =
+    (templates.find((t) => t.key === 'tagihan_bulanan') || templates[0])?.id || '';
+
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
-  const [message, setMessage] = useState<string>('');
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [editedDraft, setEditedDraft] = useState<{ key: string; value: string } | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
   const [isSending, setIsSending] = useState<boolean>(false);
 
-  // Initialize selected template and fetch rendered link
-  useEffect(() => {
-    if (isOpen && target) {
-      const defaultTpl =
-        templates.find((t) => t.key === 'tagihan_bulanan') || templates[0];
-      if (defaultTpl) {
-        setSelectedTemplateId(defaultTpl.id);
-        fetchRenderedMessage(defaultTpl.id);
-      }
-    }
-  }, [isOpen, target, templates]);
+  const effectiveTemplateId = selectedTemplateId || defaultTemplateId;
+  const draftKey = `${target?.tenancy_id || ''}:${target?.invoice_id || ''}:${effectiveTemplateId}`;
 
-  const fetchRenderedMessage = async (templateId: string) => {
-    if (!target) return;
-    setIsLoading(true);
-    try {
+  const renderedQuery = useQuery<string>({
+    queryKey: ['billing-preview-msg', target?.tenancy_id, target?.invoice_id, effectiveTemplateId],
+    queryFn: async () => {
+      if (!target || !effectiveTemplateId) return '';
       const res = await apiRequest<{
         data: {
           rendered_msg: string;
@@ -53,23 +47,24 @@ export const BillingPreviewModal: React.FC<BillingPreviewModalProps> = ({
         method: 'POST',
         body: JSON.stringify({
           tenancy_id: target.tenancy_id,
-          template_id: templateId,
+          template_id: effectiveTemplateId,
           invoice_id: target.invoice_id,
         }),
       });
+      return res.data.rendered_msg;
+    },
+    enabled: isOpen && Boolean(target) && Boolean(effectiveTemplateId),
+  });
 
-      setMessage(res.data.rendered_msg);
-    } catch (err) {
-      console.error('Failed to generate template text', err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const message =
+    editedDraft?.key === draftKey
+      ? editedDraft.value
+      : (renderedQuery.data ?? '');
+  const isLoading = renderedQuery.isLoading || renderedQuery.isFetching;
 
   const handleTemplateChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const tplId = e.target.value;
-    setSelectedTemplateId(tplId);
-    fetchRenderedMessage(tplId);
+    setSelectedTemplateId(e.target.value);
+    setEditedDraft(null);
   };
 
   const handleCopy = async () => {
@@ -84,13 +79,12 @@ export const BillingPreviewModal: React.FC<BillingPreviewModalProps> = ({
     setIsSending(true);
 
     try {
-      // 1. Log the billing action in database
       await apiRequest('admin/billing/log', {
         method: 'POST',
         body: JSON.stringify({
           tenancy_id: target.tenancy_id,
           invoice_id: target.invoice_id,
-          template_id: selectedTemplateId || null,
+          template_id: effectiveTemplateId || null,
           rendered_msg: message,
           phone_target: target.tenant_phone,
           channel: 'wa_web',
@@ -99,14 +93,7 @@ export const BillingPreviewModal: React.FC<BillingPreviewModalProps> = ({
         console.warn('Logging billing action warning:', e);
       });
 
-      // 2. Open WhatsApp Web URL
-      const cleanPhone = target.tenant_phone.replace(/\D/g, '');
-      const normalizedPhone = cleanPhone.startsWith('0')
-        ? '62' + cleanPhone.slice(1)
-        : cleanPhone.startsWith('8')
-        ? '62' + cleanPhone
-        : cleanPhone;
-
+      const normalizedPhone = formatWaNumber(target.tenant_phone);
       const waUrl = `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(message)}`;
       window.open(waUrl, '_blank', 'noopener,noreferrer');
 
@@ -162,7 +149,7 @@ export const BillingPreviewModal: React.FC<BillingPreviewModalProps> = ({
           </label>
           <div className="relative">
             <select
-              value={selectedTemplateId}
+              value={effectiveTemplateId}
               onChange={handleTemplateChange}
               disabled={isLoading}
               className="w-full text-xs font-medium bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-slate-800 focus:outline-hidden focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 cursor-pointer"
@@ -192,7 +179,7 @@ export const BillingPreviewModal: React.FC<BillingPreviewModalProps> = ({
             <textarea
               rows={8}
               value={message}
-              onChange={(e) => setMessage(e.target.value)}
+              onChange={(e) => setEditedDraft({ key: draftKey, value: e.target.value })}
               disabled={isLoading}
               placeholder="Memuat draf pesan..."
               className="w-full text-xs font-sans bg-white border border-slate-200 rounded-xl p-3.5 text-slate-800 leading-relaxed focus:outline-hidden focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 shadow-2xs resize-none"

@@ -1,17 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getBackendApiUrl, getForwardedHeaders } from '@/lib/server-api';
+
+const SESSION_MAX_AGE_SECONDS = 60 * 60 * 8; // 8 jam (selaras SANCTUM_EXPIRATION=480)
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8001';
+    const apiUrl = getBackendApiUrl();
 
     const res = await fetch(`${apiUrl}/api/tenant/login`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
-        // Teruskan IP klien asli agar rate limiter backend tidak menganggap semua dari 127.0.0.1
-        'X-Forwarded-For': request.headers.get('x-forwarded-for') ?? '',
+        ...getForwardedHeaders(request),
       },
       body: JSON.stringify(body),
     });
@@ -31,16 +33,16 @@ export async function POST(request: NextRequest) {
       must_change_password: data.must_change_password,
     });
 
-    // Cek protokol request: hanya gunakan flag secure jika request menggunakan HTTPS
-    const isSecure = request.nextUrl.protocol === 'https:' || request.headers.get('x-forwarded-proto') === 'https';
+    const isSecure =
+      request.nextUrl.protocol === 'https:' ||
+      request.headers.get('x-forwarded-proto') === 'https';
 
-    // Simpan token ke httpOnly cookie
     response.cookies.set('auth_token', data.token, {
       httpOnly: true,
       secure: isSecure,
       sameSite: 'lax',
       path: '/',
-      maxAge: 60 * 60 * 24 * 7, // 7 hari
+      maxAge: SESSION_MAX_AGE_SECONDS,
     });
 
     response.cookies.set('user_role', 'penyewa', {
@@ -48,7 +50,7 @@ export async function POST(request: NextRequest) {
       secure: isSecure,
       sameSite: 'lax',
       path: '/',
-      maxAge: 60 * 60 * 24 * 7,
+      maxAge: SESSION_MAX_AGE_SECONDS,
     });
 
     response.cookies.set('must_change_password', data.must_change_password ? '1' : '0', {
@@ -56,7 +58,7 @@ export async function POST(request: NextRequest) {
       secure: isSecure,
       sameSite: 'lax',
       path: '/',
-      maxAge: 60 * 60 * 24 * 7,
+      maxAge: SESSION_MAX_AGE_SECONDS,
     });
 
     return response;

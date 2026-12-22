@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
-import { apiRequest } from '@/lib/api';
+import { apiRequest, resolveStreamUrl } from '@/lib/api';
 import { TenantDocument, DocumentType } from '@/lib/types';
 
 interface TenantDocumentsDrawerProps {
@@ -56,6 +56,7 @@ export const TenantDocumentsDrawer: React.FC<TenantDocumentsDrawerProps> = ({
 
   const tenant = responseData?.tenant;
   const documents = responseData?.data || [];
+  const activePreviewUrl = resolveStreamUrl(activePreviewDoc?.stream_url);
 
   // Mutation verifikasi
   const verifyMutation = useMutation({
@@ -260,7 +261,7 @@ export const TenantDocumentsDrawer: React.FC<TenantDocumentsDrawerProps> = ({
         </div>
 
         {/* Modal Lightbox Preview In-Drawer */}
-        {activePreviewDoc && activePreviewDoc.stream_url && (
+        {activePreviewDoc && activePreviewUrl && (
           <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/85 backdrop-blur-sm animate-in fade-in">
             <div className="bg-white rounded-3xl overflow-hidden max-w-4xl w-full shadow-2xl flex flex-col max-h-[92vh]">
               <div className="p-4 px-6 border-b border-slate-100 flex items-center justify-between">
@@ -273,7 +274,7 @@ export const TenantDocumentsDrawer: React.FC<TenantDocumentsDrawerProps> = ({
 
                 <div className="flex items-center gap-2">
                   <a
-                    href={activePreviewDoc.stream_url}
+                    href={activePreviewUrl}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100"
@@ -293,14 +294,14 @@ export const TenantDocumentsDrawer: React.FC<TenantDocumentsDrawerProps> = ({
               <div className="flex-1 overflow-auto p-4 bg-slate-50/50 flex items-center justify-center min-h-[400px]">
                 {activePreviewDoc.mime_type === 'application/pdf' ? (
                   <iframe
-                    src={activePreviewDoc.stream_url}
+                    src={activePreviewUrl}
                     className="w-full h-[650px] rounded-xl border border-slate-200"
                     title="PDF Viewer"
                   />
                 ) : (
                   /* eslint-disable-next-line @next/next/no-img-element */
                   <img
-                    src={activePreviewDoc.stream_url}
+                    src={activePreviewUrl}
                     alt="Dokumen"
                     className="max-h-[650px] w-auto object-contain rounded-xl border border-slate-200 shadow-sm"
                   />

@@ -34,7 +34,9 @@ export const PaymentPromiseModal: React.FC<PaymentPromiseModalProps> = ({
   onSubmit,
   errorMessage,
 }) => {
-  const defaultDate = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+  const [defaultDate] = React.useState(
+    () => new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+  );
   const remainingAmount = invoice
     ? Math.max(0, Number(invoice.total_amount) - Number(invoice.paid_amount))
     : 0;

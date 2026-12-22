@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { MessageSquare, CheckCircle2, AlertCircle } from 'lucide-react';
 import { clsx } from 'clsx';
 
@@ -27,14 +27,15 @@ export const WaNumberInput: React.FC<WaNumberInputProps> = ({
   className = '',
   helperText = 'Format otomatis diubah ke standar WhatsApp internasional (628...)',
 }) => {
-  const [rawInput, setRawInput] = useState(value || '');
+  const [localState, setLocalState] = useState<{ syncedValue: string; raw: string }>({
+    syncedValue: value || '',
+    raw: value || '',
+  });
 
-  // Synchronize when outer value changes
-  useEffect(() => {
-    if (value !== undefined && value !== null) {
-      setRawInput(value);
-    }
-  }, [value]);
+  const rawInput =
+    value !== undefined && value !== null && value !== localState.syncedValue
+      ? value
+      : localState.raw;
 
   // Live normalization helper
   const normalize = (phone: string): string => {
@@ -66,8 +67,8 @@ export const WaNumberInput: React.FC<WaNumberInputProps> = ({
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
-    setRawInput(raw);
     const norm = normalize(raw);
+    setLocalState({ syncedValue: norm, raw });
     onChange(norm, raw);
   };
 

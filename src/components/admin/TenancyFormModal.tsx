@@ -13,11 +13,6 @@ import { WaNumberInput } from '@/components/ui/WaNumberInput';
 import { Room, Tenancy } from '@/lib/types';
 import { formatRupiah } from '@/lib/api';
 
-const optionalNumber = z.preprocess(
-  (val) => (val === '' || val === null || val === undefined || Number.isNaN(Number(val)) ? 0 : Number(val)),
-  z.number().min(0, 'Deposit tidak boleh negatif')
-);
-
 export const tenancySchema = z.object({
   room_id: z.string().min(1, 'Pilih kamar yang akan disewa'),
   tenant_name: z.string().min(2, 'Nama penyewa wajib diisi'),
@@ -31,26 +26,12 @@ export const tenancySchema = z.object({
   document_type: z.enum(['ktp', 'kk', 'sim', 'lainnya']).optional(),
   start_date: z.string().min(1, 'Tanggal mulai sewa wajib diisi'),
   billing_due_day: z.number().min(1).max(31, 'Tanggal jatuh tempo 1 - 31'),
-  deposit_amount: optionalNumber.optional(),
+  deposit_amount: z.number().min(0, 'Deposit tidak boleh negatif').optional(),
   create_first_invoice: z.boolean().optional(),
 });
 
-export type TenancyFormValues = {
-  room_id: string;
-  tenant_name: string;
-  tenant_phone: string;
-  tenant_email?: string;
-  tenant_nik?: string;
-  tenant_birth_date?: string;
-  tenant_address?: string;
-  tenant_occupation?: string;
-  tenant_workplace?: string;
-  document_type?: 'ktp' | 'kk' | 'sim' | 'lainnya';
+export type TenancyFormValues = z.infer<typeof tenancySchema> & {
   documentFile?: File | null;
-  start_date: string;
-  billing_due_day: number;
-  deposit_amount?: number;
-  create_first_invoice?: boolean;
 };
 
 interface TenancyFormModalProps {
@@ -83,8 +64,8 @@ export const TenancyFormModal: React.FC<TenancyFormModalProps> = ({
     setValue,
     watch,
     formState: { errors, isSubmitting },
-  } = useForm<TenancyFormValues>({
-    resolver: zodResolver(tenancySchema) as any,
+  } = useForm<z.infer<typeof tenancySchema>>({
+    resolver: zodResolver(tenancySchema),
     defaultValues: {
       billing_due_day: 1,
       deposit_amount: 0,

@@ -5,35 +5,38 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { BookingModalForm } from '@/components/public/BookingModalForm';
 import { RoomGalleryModal } from '@/components/public/RoomGalleryModal';
+import { useSiteSettings } from '@/components/public/SiteSettingsProvider';
 import { Room } from '@/lib/types';
-import { formatRupiah } from '@/lib/api';
-import { 
-  ArrowLeft, 
-  DoorClosed, 
-  Check, 
-  ShieldCheck, 
-  Sparkles, 
+import { formatRupiah, formatWaNumber, resolveStorageUrl } from '@/lib/api';
+import {
+  ArrowLeft,
+  DoorClosed,
+  Check,
+  ShieldCheck,
+  Sparkles,
   Phone,
-  Maximize2
+  Maximize2,
 } from 'lucide-react';
 
 export default function RoomDetailPage() {
   const params = useParams();
   const roomId = params?.id as string;
+  const siteSettings = useSiteSettings();
 
   const [room, setRoom] = useState<Room | null>(null);
-  const [contactWhatsapp, setContactWhatsapp] = useState('6281234567890');
   const [isLoading, setIsLoading] = useState(true);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
 
   useEffect(() => {
+    let active = true;
+
     async function loadRoom() {
       if (!roomId) return;
-      setIsLoading(true);
       try {
         const res = await fetch(`/api/proxy/public/rooms/${roomId}`);
+        if (!active) return;
         if (res.ok) {
           const json = await res.json();
           setRoom(json.data);
@@ -43,22 +46,17 @@ export default function RoomDetailPage() {
       } catch (err) {
         console.error('Gagal mengambil detail kamar:', err);
       } finally {
-        setIsLoading(false);
+        if (active) {
+          setIsLoading(false);
+        }
       }
     }
 
     loadRoom();
 
-    fetch('/api/proxy/public/site-settings')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        const wa = json?.data?.contact_whatsapp;
-        if (wa) {
-          const clean = String(wa).replace(/\D/g, '');
-          if (clean) setContactWhatsapp(clean);
-        }
-      })
-      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [roomId]);
 
   if (isLoading) {
@@ -92,11 +90,21 @@ export default function RoomDetailPage() {
     );
   }
 
-  const gallery = room.images && room.images.length > 0 
-    ? room.images.map((img) => img.image_path)
-    : [room.primary_image || 'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1200&q=80'];
+  const fallbackImg =
+    'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1200&q=80';
+  const resolvedImages =
+    room.images && room.images.length > 0
+      ? room.images
+          .map((img) => resolveStorageUrl(img.url || img.image_path))
+          .filter(Boolean)
+      : [];
+  const gallery =
+    resolvedImages.length > 0
+      ? resolvedImages
+      : [resolveStorageUrl(room.primary_image) || fallbackImg];
 
   const currentImage = gallery[activeImageIndex] || gallery[0];
+  const contactWhatsapp = formatWaNumber(siteSettings?.contact_whatsapp);
 
   return (
     <div className="py-8 lg:py-12">
@@ -124,6 +132,7 @@ export default function RoomDetailPage() {
             {/* Photo Gallery Showcase */}
             <div className="space-y-3">
               <div className="relative h-80 sm:h-[450px] w-full rounded-3xl overflow-hidden shadow-sm border border-slate-200/90 group bg-slate-900">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={currentImage}
                   alt={room.name}
@@ -154,6 +163,7 @@ export default function RoomDetailPage() {
                           : 'border-slate-200 opacity-70 hover:opacity-100'
                       }`}
                     >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={img} alt={`Thumb ${idx}`} className="w-full h-full object-cover" />
                     </button>
                   ))}
@@ -250,15 +260,17 @@ export default function RoomDetailPage() {
                 Pesan Kamar Sekarang
               </button>
 
-              <a
-                href={`https://wa.me/${contactWhatsapp}?text=Halo%20Pengelola,%20saya%20ingin%20bertanya%20tentang%20Kamar%20${encodeURIComponent(room.room_number)}`}
-                target="_blank"
-                rel="noreferrer"
-                className="w-full py-3 rounded-xl text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Phone className="w-3.5 h-3.5 text-emerald-600" />
-                Tanya Pengelola via WhatsApp
-              </a>
+              {contactWhatsapp && (
+                <a
+                  href={`https://wa.me/${contactWhatsapp}?text=Halo%20Pengelola,%20saya%20ingin%20bertanya%20tentang%20Kamar%20${encodeURIComponent(room.room_number)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="w-full py-3 rounded-xl text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Phone className="w-3.5 h-3.5 text-emerald-600" />
+                  Tanya Pengelola via WhatsApp
+                </a>
+              )}
 
               <div className="text-[11px] text-slate-400 text-center leading-relaxed">
                 🔒 Dokumen KTP aman & terenkripsi. Tidak ada biaya pemesanan di awal sebelum survei dan persetujuan.
@@ -284,7 +296,7 @@ export default function RoomDetailPage() {
         isOpen={bookingModalOpen}
         onClose={() => setBookingModalOpen(false)}
         onSuccess={() => {
-          // Refresh room status if needed
+          // Keep BookingSuccessCard visible until user closes modal
         }}
       />
     </div>

@@ -4,7 +4,7 @@ import React from 'react';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
 import { Card } from '@/components/ui/Card';
 import { formatRupiah } from '@/lib/api';
-import { PieChart as PieChartIcon, TrendingUp } from 'lucide-react';
+import { PieChart as PieChartIcon } from 'lucide-react';
 
 interface CollectibilityDonutChartProps {
   data: {
@@ -18,10 +18,47 @@ interface CollectibilityDonutChartProps {
   isLoading?: boolean;
 }
 
+interface DonutChartItem {
+  name: string;
+  value: number;
+  color: string;
+  nominal: number;
+}
+
+interface DonutTooltipProps {
+  active?: boolean;
+  payload?: Array<{ payload: DonutChartItem }>;
+}
+
 const COLORS = {
-  lunas: '#10b981',       // Emerald 500
-  belumBayar: '#f59e0b',  // Amber 500
-  terlambat: '#f43f5e',   // Rose 500
+  lunas: '#10b981', // Emerald 500
+  belumBayar: '#f59e0b', // Amber 500
+  terlambat: '#f43f5e', // Rose 500
+};
+
+const CustomTooltip: React.FC<DonutTooltipProps> = ({ active, payload }) => {
+  if (active && payload && payload.length) {
+    const item = payload[0].payload;
+    return (
+      <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 p-3 rounded-xl shadow-lg text-xs space-y-1">
+        <div className="flex items-center gap-2">
+          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
+          <span className="font-bold text-slate-800">{item.name}</span>
+        </div>
+        <p className="text-slate-600 flex justify-between gap-4">
+          <span>Jumlah:</span>
+          <span className="font-semibold text-slate-900">{item.value} invoice</span>
+        </p>
+        {item.nominal > 0 && (
+          <p className="text-slate-600 flex justify-between gap-4">
+            <span>Nominal:</span>
+            <span className="font-semibold text-slate-900">{formatRupiah(item.nominal)}</span>
+          </p>
+        )}
+      </div>
+    );
+  }
+  return null;
 };
 
 export const CollectibilityDonutChart: React.FC<CollectibilityDonutChartProps> = ({
@@ -29,41 +66,19 @@ export const CollectibilityDonutChart: React.FC<CollectibilityDonutChartProps> =
   isLoading,
 }) => {
   const total = (data.lunas || 0) + (data.belumBayar || 0) + (data.terlambat || 0);
-  const percentage = total > 0 ? Math.round(((data.lunas || 0) / total) * 100) : 100;
+  const percentage = total > 0 ? Math.round(((data.lunas || 0) / total) * 100) : 0;
 
-  const chartData = [
+  const chartData: DonutChartItem[] = [
     { name: 'Lunas', value: data.lunas || 0, color: COLORS.lunas, nominal: data.lunasNominal || 0 },
     { name: 'Belum Bayar', value: data.belumBayar || 0, color: COLORS.belumBayar, nominal: data.belumBayarNominal || 0 },
     { name: 'Terlambat', value: data.terlambat || 0, color: COLORS.terlambat, nominal: data.terlambatNominal || 0 },
   ].filter((item) => item.value > 0);
 
   // Jika semua 0, buat dummy slice transparan untuk visual lingkaran
-  const displayChartData = chartData.length > 0 ? chartData : [{ name: 'Belum Ada Data', value: 1, color: '#e2e8f0', nominal: 0 }];
-
-  const CustomTooltip = ({ active, payload }: any) => {
-    if (active && payload && payload.length) {
-      const item = payload[0].payload;
-      return (
-        <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 p-3 rounded-xl shadow-lg text-xs space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
-            <span className="font-bold text-slate-800">{item.name}</span>
-          </div>
-          <p className="text-slate-600 flex justify-between gap-4">
-            <span>Jumlah:</span>
-            <span className="font-semibold text-slate-900">{item.value} invoice</span>
-          </p>
-          {item.nominal > 0 && (
-            <p className="text-slate-600 flex justify-between gap-4">
-              <span>Nominal:</span>
-              <span className="font-semibold text-slate-900">{formatRupiah(item.nominal)}</span>
-            </p>
-          )}
-        </div>
-      );
-    }
-    return null;
-  };
+  const displayChartData: DonutChartItem[] =
+    chartData.length > 0
+      ? chartData
+      : [{ name: 'Belum Ada Data', value: 1, color: '#e2e8f0', nominal: 0 }];
 
   return (
     <Card className="flex flex-col justify-between h-full">

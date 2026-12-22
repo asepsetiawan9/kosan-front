@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   FinancialSummary,
   PropertiesReportData,
@@ -62,58 +63,71 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({
   mode,
   initialFinanceView = 'cashflow',
 }) => {
-  const now = new Date();
-  const [financeSubTab, setFinanceSubTab] =
-    useState<Exclude<ReportExportType, 'properties'>>(initialFinanceView);
+  const [initialNow] = useState(() => new Date());
+  const [subTabState, setSubTabState] = useState<{
+    base: Exclude<ReportExportType, 'properties'>;
+    current: Exclude<ReportExportType, 'properties'>;
+  }>({
+    base: initialFinanceView,
+    current: initialFinanceView,
+  });
 
-  useEffect(() => {
-    setFinanceSubTab(initialFinanceView);
-  }, [initialFinanceView]);
+  const financeSubTab =
+    subTabState.base === initialFinanceView ? subTabState.current : initialFinanceView;
 
   const activeReport: ReportExportType = mode === 'kosan' ? 'properties' : financeSubTab;
 
-  const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth() + 1);
-  const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
+  const [selectedMonth, setSelectedMonth] = useState<number>(initialNow.getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState<number>(initialNow.getFullYear());
   const [selectedPropertyId, setSelectedPropertyId] = useState<string>('');
   const [selectedOwnerId, setSelectedOwnerId] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState<string>('');
 
-  const [propertiesList, setPropertiesList] = useState<Property[]>([]);
-  const [ownersList, setOwnersList] = useState<Owner[]>([]);
-
-  const [propertiesReport, setPropertiesReport] = useState<PropertiesReportData | null>(null);
-  const [cashflowData, setCashflowData] = useState<FinancialSummary | null>(null);
-  const [ownersReport, setOwnersReport] = useState<OwnersReportData | null>(null);
-  const [uncollectedReport, setUncollectedReport] = useState<UncollectedReportData | null>(null);
-  const [collectedReport, setCollectedReport] = useState<CollectedReportData | null>(null);
-
-  const [expandedProperties, setExpandedProperties] = useState<Record<string, boolean>>({});
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [expandedOverrides, setExpandedOverrides] = useState<Record<string, boolean>>({});
   const [page, setPage] = useState<number>(1);
   const [perPage, setPerPage] = useState<number>(20);
 
-  useEffect(() => {
-    fetch('/api/proxy/admin/properties?all=1')
-      .then((r) => r.json())
-      .then((j) => {
-        if (j?.data) setPropertiesList(j.data);
-      })
-      .catch(() => {});
+  const propertiesQuery = useQuery<Property[]>({
+    queryKey: ['admin-properties-all'],
+    queryFn: async () => {
+      const res = await fetch('/api/proxy/admin/properties?all=1');
+      if (!res.ok) return [];
+      const json = await res.json();
+      return (json?.data as Property[]) || [];
+    },
+  });
 
-    fetch('/api/proxy/admin/owners?all=1')
-      .then((r) => r.json())
-      .then((j) => {
-        if (j?.data) setOwnersList(j.data);
-      })
-      .catch(() => {});
-  }, []);
+  const ownersQuery = useQuery<Owner[]>({
+    queryKey: ['admin-owners-all'],
+    queryFn: async () => {
+      const res = await fetch('/api/proxy/admin/owners?all=1');
+      if (!res.ok) return [];
+      const json = await res.json();
+      return (json?.data as Owner[]) || [];
+    },
+  });
 
-  const fetchActiveReport = async () => {
-    setIsLoading(true);
-    setError(null);
+  const propertiesList = propertiesQuery.data ?? [];
+  const ownersList = ownersQuery.data ?? [];
 
-    try {
+  type ReportPayload =
+    | { type: 'properties'; data: PropertiesReportData }
+    | { type: 'cashflow'; data: FinancialSummary }
+    | { type: 'owners'; data: OwnersReportData }
+    | { type: 'uncollected'; data: UncollectedReportData }
+    | { type: 'collected'; data: CollectedReportData };
+
+  const reportQuery = useQuery<ReportPayload>({
+    queryKey: [
+      'admin-report',
+      activeReport,
+      selectedMonth,
+      selectedYear,
+      selectedPropertyId,
+      selectedOwnerId,
+      searchTerm,
+    ],
+    queryFn: async () => {
       const params = new URLSearchParams({
         month: String(selectedMonth),
         year: String(selectedYear),
@@ -138,40 +152,51 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({
       const json = await res.json();
       if (!res.ok) throw new Error(json.message || 'Gagal memuat data laporan.');
 
-      if (activeReport === 'properties') {
-        const data = json.data as PropertiesReportData;
-        setPropertiesReport(data);
-        const autoExpand = data.properties.length <= 3 || Boolean(searchTerm.trim() || selectedPropertyId);
-        const nextExpanded: Record<string, boolean> = {};
-        data.properties.forEach((p, idx) => {
-          nextExpanded[p.property_id] = autoExpand || idx === 0;
-        });
-        setExpandedProperties(nextExpanded);
-      } else if (activeReport === 'cashflow') {
-        setCashflowData(json.data);
-      } else if (activeReport === 'owners') {
-        setOwnersReport(json.data);
-      } else if (activeReport === 'uncollected') {
-        setUncollectedReport(json.data);
-      } else if (activeReport === 'collected') {
-        setCollectedReport(json.data);
-      }
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Terjadi kesalahan sistem.');
-    } finally {
-      setIsLoading(false);
-    }
+      return { type: activeReport, data: json.data } as ReportPayload;
+    },
+  });
+
+  const isLoading = reportQuery.isLoading || reportQuery.isFetching;
+  const error =
+    reportQuery.error instanceof Error ? reportQuery.error.message : null;
+
+  const propertiesReport =
+    reportQuery.data?.type === 'properties' ? reportQuery.data.data : null;
+  const cashflowData =
+    reportQuery.data?.type === 'cashflow' ? reportQuery.data.data : null;
+  const ownersReport =
+    reportQuery.data?.type === 'owners' ? reportQuery.data.data : null;
+  const uncollectedReport =
+    reportQuery.data?.type === 'uncollected' ? reportQuery.data.data : null;
+  const collectedReport =
+    reportQuery.data?.type === 'collected' ? reportQuery.data.data : null;
+
+  const defaultExpandedProperties = useMemo(() => {
+    const map: Record<string, boolean> = {};
+    if (!propertiesReport) return map;
+    const autoExpand =
+      propertiesReport.properties.length <= 3 ||
+      Boolean(searchTerm.trim() || selectedPropertyId);
+    propertiesReport.properties.forEach((p, idx) => {
+      map[p.property_id] = autoExpand || idx === 0;
+    });
+    return map;
+  }, [propertiesReport, searchTerm, selectedPropertyId]);
+
+  const expandedProperties = {
+    ...defaultExpandedProperties,
+    ...expandedOverrides,
   };
 
-  useEffect(() => {
-    setPage(1);
-    fetchActiveReport();
-  }, [activeReport, selectedMonth, selectedYear, selectedPropertyId, selectedOwnerId, searchTerm]);
+  const fetchActiveReport = () => {
+    setExpandedOverrides({});
+    reportQuery.refetch();
+  };
 
   const togglePropertyExpand = (propertyId: string) => {
-    setExpandedProperties((prev) => ({
+    setExpandedOverrides((prev) => ({
       ...prev,
-      [propertyId]: !prev[propertyId],
+      [propertyId]: !expandedProperties[propertyId],
     }));
   };
 
@@ -194,7 +219,13 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setFinanceSubTab(tab.id as Exclude<ReportExportType, 'properties'>)}
+                    onClick={() => {
+                      setSubTabState({
+                        base: initialFinanceView,
+                        current: tab.id as Exclude<ReportExportType, 'properties'>,
+                      });
+                      setPage(1);
+                    }}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${
                       isActive ? 'bg-teal-700 text-white shadow-xs' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
                     }`}
@@ -214,7 +245,10 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <select
               value={selectedMonth}
-              onChange={(e) => setSelectedMonth(Number(e.target.value))}
+              onChange={(e) => {
+                setSelectedMonth(Number(e.target.value));
+                setPage(1);
+              }}
               className="px-3 py-2 bg-slate-50/70 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:border-teal-600"
             >
               {MONTHS.map((m) => (
@@ -226,7 +260,10 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({
 
             <select
               value={selectedYear}
-              onChange={(e) => setSelectedYear(Number(e.target.value))}
+              onChange={(e) => {
+                setSelectedYear(Number(e.target.value));
+                setPage(1);
+              }}
               className="px-3 py-2 bg-slate-50/70 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:border-teal-600"
             >
               {YEARS.map((y) => (
@@ -264,7 +301,10 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({
                     : 'Cari no. pintu, penghuni, atau no. tagihan...'
                 }
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setPage(1);
+                }}
                 className="w-full pl-9 pr-3.5 py-2 text-xs bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition"
               />
             </div>
@@ -272,7 +312,10 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({
 
           <select
             value={selectedPropertyId}
-            onChange={(e) => setSelectedPropertyId(e.target.value)}
+            onChange={(e) => {
+              setSelectedPropertyId(e.target.value);
+              setPage(1);
+            }}
             className="w-full px-3.5 py-2 bg-slate-50/70 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:border-teal-600"
           >
             <option value="">Semua Kosan / Properti</option>
@@ -286,7 +329,10 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({
           {mode === 'finance' && activeReport !== 'cashflow' && (
             <select
               value={selectedOwnerId}
-              onChange={(e) => setSelectedOwnerId(e.target.value)}
+              onChange={(e) => {
+                setSelectedOwnerId(e.target.value);
+                setPage(1);
+              }}
               className="w-full px-3.5 py-2 bg-slate-50/70 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:border-teal-600"
             >
               <option value="">Semua Pemilik Kamar</option>

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getBackendApiUrl, getForwardedHeaders } from '@/lib/server-api';
 
 export async function POST(request: NextRequest) {
   const token = request.cookies.get('auth_token')?.value;
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8001';
+  const apiUrl = getBackendApiUrl();
 
   if (token) {
     try {
@@ -11,6 +12,7 @@ export async function POST(request: NextRequest) {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Accept': 'application/json',
+          ...getForwardedHeaders(request),
         },
       });
     } catch {

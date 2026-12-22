@@ -1,43 +1,29 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { Search, Building2, MapPin, Sparkles, Filter, RefreshCw } from 'lucide-react';
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Search, Building2, Sparkles, Filter } from 'lucide-react';
 import { Property } from '@/lib/types';
 import { matchesDoorSearch } from '@/lib/doorSearch';
 import { PropertyCard } from '@/components/public/PropertyCard';
 
 export default function PublicPropertiesPage() {
-  const [properties, setProperties] = useState<Property[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCity, setSelectedCity] = useState<string>('all');
-  const [cities, setCities] = useState<string[]>([]);
 
-  const fetchProperties = async () => {
-    setIsLoading(true);
-    try {
-      const res = await fetch('/api/proxy/public/properties');
-      if (res.ok) {
-        const json = await res.json();
-        const data: Property[] = json.data || [];
-        setProperties(data);
+  const { data: properties = [], isLoading } = useQuery<Property[]>({
+    queryKey: ['public-properties-all'],
+    queryFn: async () => {
+      const res = await fetch('/api/proxy/public/properties?all=1');
+      if (!res.ok) return [];
+      const json = await res.json();
+      return (json.data || []) as Property[];
+    },
+  });
 
-        // Extract unique cities
-        const uniqueCities = Array.from(
-          new Set(data.map((p) => p.city).filter((c): c is string => Boolean(c)))
-        );
-        setCities(uniqueCities);
-      }
-    } catch (err) {
-      console.error('Failed to fetch public properties', err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchProperties();
-  }, []);
+  const cities = Array.from(
+    new Set(properties.map((p) => p.city).filter((c): c is string => Boolean(c)))
+  );
 
   const filteredProperties = properties.filter((p) => {
     const query = searchTerm.trim();
