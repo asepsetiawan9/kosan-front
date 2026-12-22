@@ -125,7 +125,13 @@ export const InvoicesPanel: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['payments'] });
       queryClient.invalidateQueries({ queryKey: ['payments-pending-count'] });
       queryClient.invalidateQueries({ queryKey: ['payment-promises'] });
-      setSuccessMessage('Status tagihan berhasil diubah!');
+      queryClient.invalidateQueries({ queryKey: ['tenancy-payments'] });
+      queryClient.invalidateQueries({ queryKey: ['tenancy-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['tenancy-invoices'] });
+      queryClient.invalidateQueries({ queryKey: ['unpaid-invoices-for-payment'] });
+      queryClient.invalidateQueries({ queryKey: ['billing-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['billing-targets-urgent'] });
+      setSuccessMessage('Status tagihan & riwayat pembayaran berhasil diperbarui!');
       setTimeout(() => setSuccessMessage(null), 4000);
     },
     onError: (err: unknown) => {
@@ -284,7 +290,11 @@ export const InvoicesPanel: React.FC = () => {
       <InvoiceTable
         invoices={invoices}
         isLoading={isLoading}
-        onQuickStatus={(invoice, newStatus) => statusMutation.mutate({ id: invoice.id, status: newStatus })}
+        onQuickStatus={(invoice, newStatus) => {
+          if (!statusMutation.isPending) {
+            statusMutation.mutate({ id: invoice.id, status: newStatus });
+          }
+        }}
         onEditInvoice={openEditModal}
         onOpenPromise={(inv) => {
           setPromiseError(null);

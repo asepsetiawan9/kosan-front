@@ -165,6 +165,8 @@ export default function TenancyDetailPage({ params }: PageProps) {
     queryClient.invalidateQueries({ queryKey: ['invoices'] });
     queryClient.invalidateQueries({ queryKey: ['payment-promises'] });
     queryClient.invalidateQueries({ queryKey: ['unpaid-invoices-for-payment'] });
+    queryClient.invalidateQueries({ queryKey: ['billing-summary'] });
+    queryClient.invalidateQueries({ queryKey: ['billing-targets-urgent'] });
   };
 
   const showToast = (msg: string) => {
@@ -724,6 +726,7 @@ export default function TenancyDetailPage({ params }: PageProps) {
       />
 
       <PaymentReceiptModal
+        key={selectedPayment?.id ?? 'none'}
         payment={selectedPayment}
         isOpen={Boolean(selectedPayment)}
         onClose={() => setSelectedPayment(null)}

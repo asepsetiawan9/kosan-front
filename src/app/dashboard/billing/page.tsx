@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import { useQueryClient } from '@tanstack/react-query';
 import { BillingStatCards } from '@/components/admin/BillingStatCards';
 import { BillingDueTimeline } from '@/components/admin/BillingDueTimeline';
 import { BillingTargetList } from '@/components/admin/BillingTargetList';
@@ -12,11 +13,13 @@ import { apiRequest } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { PaginationBar } from '@/components/ui/PaginationBar';
 import {
+  AlertCircle,
+  CheckCircle2,
   FileText,
   History,
   RefreshCw,
   Smartphone,
-  Sparkles,
+  X,
 } from 'lucide-react';
 
 interface BillingSummaryData {
@@ -28,6 +31,7 @@ interface BillingSummaryData {
 }
 
 export default function BillingCenterPage() {
+  const queryClient = useQueryClient();
   const [summary, setSummary] = useState<BillingSummaryData>({
     jatuh_tempo_hari_ini: 0,
     mendekati: 0,
@@ -48,6 +52,8 @@ export default function BillingCenterPage() {
   const [previewTarget, setPreviewTarget] = useState<BillingTarget | null>(null);
   const [isBulkModalOpen, setIsBulkModalOpen] = useState<boolean>(false);
   const [bulkSelectedIds, setBulkSelectedIds] = useState<string[]>([]);
+  const [markingInvoiceId, setMarkingInvoiceId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -86,15 +92,37 @@ export default function BillingCenterPage() {
   };
 
   const handleMarkPaid = async (target: BillingTarget) => {
-    if (!target.invoice_id) return;
+    if (!target.invoice_id || markingInvoiceId) return;
+    setMarkingInvoiceId(target.invoice_id);
+    setFeedback(null);
     try {
       await apiRequest(`admin/invoices/${target.invoice_id}/status`, {
         method: 'PATCH',
         body: JSON.stringify({ status: 'lunas' }),
       });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['payments'] }),
+        queryClient.invalidateQueries({ queryKey: ['payments-pending-count'] }),
+        queryClient.invalidateQueries({ queryKey: ['invoices'] }),
+        queryClient.invalidateQueries({ queryKey: ['payment-promises'] }),
+        queryClient.invalidateQueries({ queryKey: ['tenancy-payments'] }),
+        queryClient.invalidateQueries({ queryKey: ['tenancy-detail'] }),
+        queryClient.invalidateQueries({ queryKey: ['tenancy-invoices'] }),
+        queryClient.invalidateQueries({ queryKey: ['unpaid-invoices-for-payment'] }),
+      ]);
       loadData();
+      setFeedback({
+        type: 'success',
+        message: `Tagihan Kamar ${target.room_number} (${target.tenant_name}) ditandai Lunas dan masuk ke Riwayat Pembayaran.`,
+      });
+      setTimeout(() => setFeedback(null), 4500);
     } catch (err) {
-      console.error('Failed to mark invoice as paid', err);
+      setFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Gagal menandai tagihan lunas.',
+      });
+    } finally {
+      setMarkingInvoiceId(null);
     }
   };
 
@@ -144,6 +172,33 @@ export default function BillingCenterPage() {
         </div>
       </div>
 
+      {/* Feedback Alert */}
+      {feedback && (
+        <div
+          className={`p-4 rounded-2xl border text-sm font-semibold flex items-center justify-between shadow-xs ${
+            feedback.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-rose-50 border-rose-200 text-rose-800'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {feedback.type === 'success' ? (
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+            ) : (
+              <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+            )}
+            <span>{feedback.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="opacity-70 hover:opacity-100 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* 4 Stat Cards */}
       <BillingStatCards
         summary={summary}
@@ -182,6 +237,7 @@ export default function BillingCenterPage() {
           setPage(1);
         }}
         onMarkPaid={handleMarkPaid}
+        markingInvoiceId={markingInvoiceId}
       />
 
       {!isLoading && (

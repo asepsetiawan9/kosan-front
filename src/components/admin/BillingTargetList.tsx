@@ -25,6 +25,7 @@ interface BillingTargetListProps {
   searchQuery: string;
   onSearchChange: (query: string) => void;
   onMarkPaid?: (target: BillingTarget) => void;
+  markingInvoiceId?: string | null;
 }
 
 export const BillingTargetList: React.FC<BillingTargetListProps> = ({
@@ -35,6 +36,7 @@ export const BillingTargetList: React.FC<BillingTargetListProps> = ({
   searchQuery,
   onSearchChange,
   onMarkPaid,
+  markingInvoiceId = null,
 }) => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
@@ -266,11 +268,12 @@ export const BillingTargetList: React.FC<BillingTargetListProps> = ({
                             <button
                               type="button"
                               onClick={() => onMarkPaid(target)}
-                              className="px-2.5 py-1.5 rounded-xl text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors inline-flex items-center gap-1 cursor-pointer"
+                              disabled={markingInvoiceId === target.invoice_id}
+                              className="px-2.5 py-1.5 rounded-xl text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                               title="Tandai Tagihan Sudah Lunas"
                             >
                               <Check className="w-3.5 h-3.5 text-teal-600" />
-                              <span>Lunas</span>
+                              <span>{markingInvoiceId === target.invoice_id ? 'Menyimpan...' : 'Lunas'}</span>
                             </button>
                           )}
                           <Button

@@ -131,6 +131,11 @@ export const PaymentsPanel: React.FC = () => {
     queryClient.invalidateQueries({ queryKey: ['invoices'] });
     queryClient.invalidateQueries({ queryKey: ['payment-promises'] });
     queryClient.invalidateQueries({ queryKey: ['unpaid-invoices-for-payment'] });
+    queryClient.invalidateQueries({ queryKey: ['tenancy-payments'] });
+    queryClient.invalidateQueries({ queryKey: ['tenancy-detail'] });
+    queryClient.invalidateQueries({ queryKey: ['tenancy-invoices'] });
+    queryClient.invalidateQueries({ queryKey: ['billing-summary'] });
+    queryClient.invalidateQueries({ queryKey: ['billing-targets-urgent'] });
   };
 
   const handleVerified = () => {
