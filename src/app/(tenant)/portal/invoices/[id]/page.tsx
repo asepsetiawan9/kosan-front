@@ -4,9 +4,9 @@ import React from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Receipt, Calendar, CheckCircle2, AlertTriangle, Building, Phone } from 'lucide-react';
+import { ArrowLeft, Receipt, Calendar, CheckCircle2, AlertTriangle, Building, Phone, CreditCard, Clock, XCircle } from 'lucide-react';
 import { apiRequest, formatRupiah } from '@/lib/api';
-import { Invoice } from '@/lib/types';
+import { Invoice, Payment } from '@/lib/types';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { InvoiceLineItemsList } from '@/components/tenant/InvoiceLineItemsList';
 
@@ -20,6 +20,15 @@ export default function TenantInvoiceDetailPage() {
     queryFn: async () => {
       const res = await apiRequest<{ data: Invoice }>(`/tenant/invoices/${id}`);
       return res.data;
+    },
+    enabled: !!id,
+  });
+
+  const { data: invoicePayments } = useQuery<Payment[]>({
+    queryKey: ['tenant-invoice-payments', id],
+    queryFn: async () => {
+      const res = await apiRequest<{ data: Payment[] }>(`/tenant/invoices/${id}/payments`);
+      return res.data || [];
     },
     enabled: !!id,
   });
@@ -156,6 +165,61 @@ export default function TenantInvoiceDetailPage() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Payment History for this Invoice */}
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-soft-card overflow-hidden">
+        <div className="p-5 md:p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+          <div className="flex items-center gap-2">
+            <CreditCard className="w-4 h-4 text-indigo-600" />
+            <h3 className="text-sm font-bold text-slate-900">Riwayat Pembayaran Tagihan Ini</h3>
+          </div>
+          <Link href="/portal/payments" className="text-xs font-bold text-indigo-600 hover:underline">
+            Semua Riwayat
+          </Link>
+        </div>
+
+        {!invoicePayments || invoicePayments.length === 0 ? (
+          <div className="p-6 text-center text-xs text-slate-400">
+            Belum ada catatan pembayaran untuk tagihan ini.
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {invoicePayments.map((pay) => (
+              <div key={pay.id} className="p-4 md:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-slate-900">{formatRupiah(pay.amount)}</span>
+                    {pay.status === 'success' && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                        <CheckCircle2 className="w-3 h-3" /> Berhasil
+                      </span>
+                    )}
+                    {pay.status === 'pending' && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                        <Clock className="w-3 h-3" /> Menunggu Verifikasi
+                      </span>
+                    )}
+                    {pay.status === 'failed' && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
+                        <XCircle className="w-3 h-3" /> Ditolak
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {pay.method === 'gateway' ? 'Payment Gateway' : 'Transfer / Konfirmasi Admin'}
+                    {pay.notes ? ` • ${pay.notes}` : ''}
+                  </p>
+                </div>
+                <div className="text-[11px] text-slate-400 sm:text-right">
+                  {pay.verified_at || pay.created_at
+                    ? new Date(pay.verified_at || pay.created_at || '').toLocaleString('id-ID')
+                    : '-'}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

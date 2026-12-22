@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { DoorClosed, Edit, Trash2, UserCheck, User, Wrench, CheckCircle2 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Room } from '@/lib/types';
@@ -30,10 +31,14 @@ export const RoomTable: React.FC<RoomTableProps> = ({
             Terisi
           </span>
           {room.active_tenancy && (
-            <div className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-slate-700">
+            <Link
+              href={`/dashboard/tenancies/${room.active_tenancy.id}`}
+              className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 hover:text-teal-700 hover:underline transition-colors"
+              title="Lihat detail & riwayat pembayaran penyewa"
+            >
               <User className="w-3 h-3 text-sky-600 shrink-0" />
               <span className="truncate max-w-[140px]">{room.active_tenancy.tenant_name}</span>
-            </div>
+            </Link>
           )}
         </div>
       );

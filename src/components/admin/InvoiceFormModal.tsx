@@ -1,17 +1,18 @@
 'use client';
 
-import React from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import React, { useMemo, useState } from 'react';
+import { useForm, useFieldArray, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Plus } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
+import { SearchableSelect, SearchableSelectOption } from '@/components/ui/SearchableSelect';
 import { Button } from '@/components/ui/Button';
 import { InvoiceItemRow } from '@/components/admin/InvoiceItemRow';
 import { Invoice, Tenancy } from '@/lib/types';
 import { formatRupiah } from '@/lib/api';
+import { matchesDoorSearch } from '@/lib/doorSearch';
 
 const itemSchema = z.object({
   description: z.string().min(1, 'Deskripsi wajib diisi'),
@@ -35,6 +36,7 @@ interface InvoiceFormModalProps {
   onClose: () => void;
   activeTenancies: Tenancy[];
   editingInvoice?: Invoice | null;
+  defaultTenancyId?: string;
   onSubmit: (values: InvoiceFormValues) => Promise<void> | void;
   errorMessage: string | null;
 }
@@ -67,18 +69,27 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
   onClose,
   activeTenancies,
   editingInvoice,
+  defaultTenancyId,
   onSubmit,
   errorMessage,
 }) => {
-  const defaultDue1 = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-  const defaultDue2 = addDays(defaultDue1, 3);
-  const defaultDue3 = addDays(defaultDue1, 7);
+  const [defaultDueDates] = useState(() => {
+    const due1 = addDays(new Date().toISOString().split('T')[0], 3);
+    return {
+      due1,
+      due2: addDays(due1, 3),
+      due3: addDays(due1, 7),
+    };
+  });
+  const defaultDue1 = defaultDueDates.due1;
+  const defaultDue2 = defaultDueDates.due2;
+  const defaultDue3 = defaultDueDates.due3;
 
   const {
     register,
     control,
     handleSubmit,
-    watch,
+    getValues,
     setValue,
     reset,
     formState: { errors, isSubmitting },
@@ -120,31 +131,76 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
             : [{ description: 'Biaya Sewa Kamar Bulanan', amount: Number(editingInvoice.total_amount), item_type: 'sewa' }],
       });
     } else {
+      const currentPeriod = new Date().toISOString().slice(0, 7);
+      const presetTenancy = defaultTenancyId
+        ? activeTenancies.find((t) => t.id === defaultTenancyId)
+        : undefined;
+      const presetDue1 = presetTenancy
+        ? computeDueDateForPeriod(currentPeriod, presetTenancy.billing_due_day) || defaultDue1
+        : defaultDue1;
+      const presetAmount = Number(presetTenancy?.room?.base_price || 0) || 1500000;
+      const presetDesc = presetTenancy
+        ? `Biaya Sewa Kamar ${presetTenancy.room?.room_number || '-'} Periode ${currentPeriod}`
+        : 'Biaya Sewa Kamar Bulanan';
+
       reset({
-        tenancy_id: '',
-        period: new Date().toISOString().slice(0, 7),
-        due_date: defaultDue1,
-        due_date_2: defaultDue2,
-        due_date_3: defaultDue3,
-        items: [{ description: 'Biaya Sewa Kamar Bulanan', amount: 1500000, item_type: 'sewa' }],
+        tenancy_id: defaultTenancyId || '',
+        period: currentPeriod,
+        due_date: presetDue1,
+        due_date_2: addDays(presetDue1, 3),
+        due_date_3: addDays(presetDue1, 7),
+        items: [{ description: presetDesc, amount: presetAmount, item_type: 'sewa' }],
       });
     }
-  }, [isOpen, editingInvoice, reset, defaultDue1, defaultDue2, defaultDue3]);
+  }, [isOpen, editingInvoice, defaultTenancyId, activeTenancies, reset, defaultDue1, defaultDue2, defaultDue3]);
 
-  const watchItems = watch('items') || [];
+  const selectedTenancyId = useWatch({ control, name: 'tenancy_id' });
+  const watchItems = useWatch({ control, name: 'items' }) || [];
   const totalCalculated = watchItems.reduce(
     (acc, curr) => acc + (Number(curr.amount) || 0),
     0
   );
 
-  const handleTenancyChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const tenancyId = e.target.value;
+  const tenancyOptions = useMemo<SearchableSelectOption[]>(() => {
+    const list: Tenancy[] = [...activeTenancies];
+    if (
+      editingInvoice?.tenancy &&
+      !list.some((t) => t.id === editingInvoice.tenancy_id)
+    ) {
+      list.unshift(editingInvoice.tenancy);
+    }
+
+    return list.map((t) => {
+      const roomNum = t.room?.room_number || '-';
+      const roomName = t.room?.name || '';
+      const propName = t.room?.property?.name;
+      const basePrice = Number(t.room?.base_price || 0);
+
+      return {
+        value: t.id,
+        label: `${t.tenant_name} — Kamar ${roomNum}`,
+        sublabel: `${propName ? `${propName} • ` : ''}Jatuh Tempo Tgl ${t.billing_due_day}/bln${t.tenant_phone ? ` • ${t.tenant_phone}` : ''}`,
+        badge: basePrice > 0 ? formatRupiah(basePrice) : undefined,
+        matchFn: (q: string) => {
+          const lower = q.toLowerCase();
+          return (
+            t.tenant_name.toLowerCase().includes(lower) ||
+            (t.tenant_phone || '').toLowerCase().includes(lower) ||
+            (propName || '').toLowerCase().includes(lower) ||
+            matchesDoorSearch(`${roomNum} ${roomName}`, q)
+          );
+        },
+      };
+    });
+  }, [activeTenancies, editingInvoice]);
+
+  const handleTenancyChange = (tenancyId: string) => {
     setValue('tenancy_id', tenancyId, { shouldValidate: true });
 
     const tenancy = activeTenancies.find((t) => t.id === tenancyId);
     if (!tenancy || editingInvoice) return;
 
-    const currentPeriod = watch('period') || new Date().toISOString().slice(0, 7);
+    const currentPeriod = getValues('period') || new Date().toISOString().slice(0, 7);
     const due1 = computeDueDateForPeriod(currentPeriod, tenancy.billing_due_day);
     if (due1) {
       setValue('due_date', due1, { shouldValidate: true });
@@ -152,7 +208,7 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
       setValue('due_date_3', addDays(due1, 7));
     }
 
-    const currentItems = watch('items') || [];
+    const currentItems = getValues('items') || [];
     if (currentItems.length > 0 && currentItems[0].item_type === 'sewa') {
       const roomPrice = Number(tenancy.room?.base_price || 0);
       if (roomPrice > 0) {
@@ -171,9 +227,9 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
 
     if (!/^\d{4}-\d{2}$/.test(nextPeriod)) return;
 
-    const selectedTenancyId = watch('tenancy_id');
-    const tenancy = activeTenancies.find((t) => t.id === selectedTenancyId);
-    const fallbackDay = Number((watch('due_date') || '').split('-')[2]) || 1;
+    const currentTenancyId = getValues('tenancy_id');
+    const tenancy = activeTenancies.find((t) => t.id === currentTenancyId);
+    const fallbackDay = Number((getValues('due_date') || '').split('-')[2]) || 1;
     const targetDay = tenancy?.billing_due_day ?? fallbackDay;
     const due1 = computeDueDateForPeriod(nextPeriod, targetDay);
     if (due1) {
@@ -183,7 +239,7 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
     }
 
     if (!editingInvoice && tenancy) {
-      const currentItems = watch('items') || [];
+      const currentItems = getValues('items') || [];
       if (
         currentItems.length > 0 &&
         currentItems[0].item_type === 'sewa' &&
@@ -226,27 +282,19 @@ export const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Select
+          <SearchableSelect
             label="Pilih Penyewa Aktif *"
-            error={errors.tenancy_id?.message}
-            disabled={Boolean(editingInvoice)}
-            {...register('tenancy_id')}
+            value={selectedTenancyId || ''}
             onChange={handleTenancyChange}
-          >
-            <option value="">-- Pilih Penyewa / Kamar --</option>
-            {activeTenancies.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.tenant_name} — Kamar {t.room?.room_number} (Tgl {t.billing_due_day}/bln)
-              </option>
-            ))}
-            {editingInvoice &&
-              !activeTenancies.some((t) => t.id === editingInvoice.tenancy_id) && (
-                <option value={editingInvoice.tenancy_id}>
-                  {editingInvoice.tenancy?.tenant_name || 'Penyewa'} — Kamar{' '}
-                  {editingInvoice.tenancy?.room?.room_number || '-'}
-                </option>
-              )}
-          </Select>
+            options={tenancyOptions}
+            placeholder="-- Pilih Penyewa / Kamar --"
+            searchPlaceholder="Cari nama penyewa, no. pintu (P01), atau kosan..."
+            emptyMessage="Belum ada penyewa aktif terdaftar."
+            countLabel={(shown, total) => `Menampilkan ${shown} dari ${total} penyewa aktif`}
+            disabled={Boolean(editingInvoice || defaultTenancyId)}
+            clearable={!editingInvoice && !defaultTenancyId}
+            error={errors.tenancy_id?.message}
+          />
 
           <Input
             label="Periode Tagihan (YYYY-MM) *"

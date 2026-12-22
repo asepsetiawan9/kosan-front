@@ -122,6 +122,8 @@ export const InvoicesPanel: React.FC = () => {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      queryClient.invalidateQueries({ queryKey: ['payments'] });
+      queryClient.invalidateQueries({ queryKey: ['payments-pending-count'] });
       queryClient.invalidateQueries({ queryKey: ['payment-promises'] });
       setSuccessMessage('Status tagihan berhasil diubah!');
       setTimeout(() => setSuccessMessage(null), 4000);

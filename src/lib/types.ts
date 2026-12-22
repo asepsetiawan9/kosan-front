@@ -235,6 +235,7 @@ export interface Invoice {
     status: 'aktif' | 'ditepati' | 'diingkari';
   } | null;
   payment_promises?: PaymentPromise[];
+  payments?: Payment[];
   created_at?: string;
 }
 
@@ -327,6 +328,16 @@ export interface Complaint {
       type: string;
     } | null;
   };
+}
+
+export interface PaymentSummary {
+  total_count: number;
+  success_count: number;
+  success_amount: number;
+  pending_count: number;
+  pending_amount: number;
+  failed_count: number;
+  failed_amount: number;
 }
 
 export type DocumentType = 'ktp' | 'kk' | 'sim' | 'lainnya';
@@ -441,6 +452,16 @@ export interface Payment {
   };
 }
 
+export interface PaymentSummary {
+  total_count: number;
+  success_count: number;
+  success_amount: number;
+  pending_count: number;
+  pending_amount: number;
+  failed_count: number;
+  failed_amount: number;
+}
+
 export type ContractStatus = 'draf' | 'dikirim' | 'ditandatangani';
 
 export interface Contract {
@@ -469,6 +490,16 @@ export interface Contract {
       price: number;
     } | null;
   };
+}
+
+export interface PaymentSummary {
+  total_count: number;
+  success_count: number;
+  success_amount: number;
+  pending_count: number;
+  pending_amount: number;
+  failed_count: number;
+  failed_amount: number;
 }
 
 export interface FinancialSummary {

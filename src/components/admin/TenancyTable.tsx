@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Users, Phone, FileText, LogOut, ShieldCheck, Trash2, Edit2 } from 'lucide-react';
+import { Users, Phone, FileText, LogOut, ShieldCheck, Trash2, Edit2, Eye } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -75,7 +75,13 @@ export const TenancyTable: React.FC<TenancyTableProps> = ({
 
                   {/* Nama & Kontak */}
                   <td className="py-3.5 px-4">
-                    <span className="font-semibold text-slate-900 block">{t.tenant_name}</span>
+                    <Link
+                      href={`/dashboard/tenancies/${t.id}`}
+                      className="font-semibold text-slate-900 hover:text-teal-700 hover:underline block transition-colors"
+                      title="Lihat detail & riwayat pembayaran penyewa"
+                    >
+                      {t.tenant_name}
+                    </Link>
                     <span className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
                       <Phone className="w-3 h-3 text-slate-400" />
                       {t.tenant_phone}
@@ -119,6 +125,15 @@ export const TenancyTable: React.FC<TenancyTableProps> = ({
 
                   {/* Aksi */}
                   <td className="py-3.5 px-4 md:px-6 text-right whitespace-nowrap">
+                    <Link
+                      href={`/dashboard/tenancies/${t.id}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-200 text-emerald-700 bg-emerald-50/70 hover:bg-emerald-100 text-xs font-semibold transition-colors mr-2 shadow-xs cursor-pointer"
+                      title="Lihat detail & riwayat pembayaran penyewa"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Detail</span>
+                    </Link>
+
                     {t.document_url && (
                       <a
                         href={t.document_url}

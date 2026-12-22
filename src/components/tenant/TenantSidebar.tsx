@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { 
   LayoutDashboard, 
   Receipt, 
+  CreditCard,
   MessageSquareWarning, 
   Home, 
   ShieldCheck,
@@ -26,6 +27,7 @@ export const TenantSidebar: React.FC<TenantSidebarProps> = ({ roomNumber }) => {
     { name: 'Dashboard', href: '/portal/dashboard', icon: LayoutDashboard },
     { name: 'Profil & Dokumen', href: '/portal/profile', icon: UserCheck },
     { name: 'Tagihan Saya', href: '/portal/invoices', icon: Receipt },
+    { name: 'Riwayat Pembayaran', href: '/portal/payments', icon: CreditCard },
     { name: 'Kontrak Sewa', href: '/portal/contract', icon: FileText },
     { name: 'Aduan Fasilitas', href: '/portal/complaints', icon: MessageSquareWarning },
   ];

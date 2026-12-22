@@ -54,10 +54,24 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
         {/* Header */}
         <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
           <div>
-            <span className="text-[11px] font-bold text-indigo-700 uppercase tracking-wider">
-              Pemeriksaan Bukti Pembayaran
-            </span>
-            <h3 className="text-lg font-extrabold text-slate-900">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-bold text-indigo-700 uppercase tracking-wider">
+                {payment.status === 'pending'
+                  ? 'Pemeriksaan Bukti Pembayaran'
+                  : 'Detail Riwayat Pembayaran'}
+              </span>
+              {payment.status === 'success' && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                  Berhasil / Lunas
+                </span>
+              )}
+              {payment.status === 'failed' && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
+                  Ditolak / Gagal
+                </span>
+              )}
+            </div>
+            <h3 className="text-lg font-extrabold text-slate-900 mt-0.5">
               {payment.invoice?.invoice_number || 'Tagihan Kos'}
             </h3>
           </div>
@@ -160,19 +174,47 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
             </div>
           )}
 
-          {/* Verification Notes Input */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              Catatan Verifikasi Admin (Opsional / Alasan jika ditolak)
-            </label>
-            <textarea
-              rows={2}
-              placeholder="Contoh: Bukti mutasi BCA sesuai nominal dan tanggal."
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600"
-            />
-          </div>
+          {/* Verification Details (when processed) */}
+          {payment.status !== 'pending' && (
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <span className="font-bold text-slate-500 block">Waktu Diproses / Bayar:</span>
+                <span className="font-semibold text-slate-800">
+                  {payment.verified_at || payment.created_at
+                    ? new Date(payment.verified_at || payment.created_at || '').toLocaleString('id-ID')
+                    : '-'}
+                </span>
+              </div>
+              <div>
+                <span className="font-bold text-slate-500 block">Verifikator:</span>
+                <span className="font-semibold text-slate-800">
+                  {payment.verified_by?.name || 'Otomatis Sistem'}
+                </span>
+              </div>
+              {payment.reject_reason && (
+                <div className="sm:col-span-2 text-rose-700">
+                  <span className="font-bold block">Alasan Penolakan:</span>
+                  <p>{payment.reject_reason}</p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Verification Notes Input (only for pending) */}
+          {payment.status === 'pending' && (
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Catatan Verifikasi Admin (Opsional / Alasan jika ditolak)
+              </label>
+              <textarea
+                rows={2}
+                placeholder="Contoh: Bukti mutasi BCA sesuai nominal dan tanggal."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600"
+              />
+            </div>
+          )}
 
           {errorMsg && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
@@ -188,9 +230,9 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
             type="button"
             onClick={onClose}
             disabled={isProcessing}
-            className="w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors"
+            className="w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
           >
-            Batal
+            {payment.status === 'pending' ? 'Batal' : 'Tutup'}
           </button>
 
           {payment.status === 'pending' && (

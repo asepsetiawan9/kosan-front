@@ -72,7 +72,7 @@ export const FinanceBillingHub: React.FC<FinanceBillingHubProps> = ({
     badge?: number;
   }> = [
     { id: 'invoices', label: 'Daftar Tagihan', icon: Receipt },
-    { id: 'payments', label: 'Pembayaran', icon: CreditCard, badge: pendingPaymentsCount },
+    { id: 'payments', label: 'Riwayat Pembayaran', icon: CreditCard, badge: pendingPaymentsCount },
     { id: 'promises', label: 'Janji Bayar', icon: CalendarClock },
     { id: 'properties-report', label: 'Laporan Kosan', icon: Building2 },
     { id: 'finance-reports', label: 'Laporan Keuangan', icon: TrendingUp },

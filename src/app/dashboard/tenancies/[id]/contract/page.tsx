@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, use } from 'react';
+import React, { useCallback, useEffect, useState, use } from 'react';
 import Link from 'next/link';
 import ContractGeneratorCard from '@/components/admin/ContractGeneratorCard';
 import { Tenancy, Contract } from '@/lib/types';
@@ -20,8 +20,8 @@ export default function AdminTenancyContractPage({ params }: PageProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchData = async () => {
-    setIsLoading(true);
+  const fetchData = useCallback(async (showSpinner = true) => {
+    if (showSpinner) setIsLoading(true);
     setError(null);
     try {
       // 1. Fetch tenancy
@@ -38,16 +38,23 @@ export default function AdminTenancyContractPage({ params }: PageProps) {
       } else {
         setContract(null);
       }
-    } catch (err: any) {
-      setError(err.message || 'Terjadi kesalahan memuat data.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Terjadi kesalahan memuat data.');
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [tenancyId]);
 
   useEffect(() => {
-    fetchData();
-  }, [tenancyId]);
+    let active = true;
+    (async () => {
+      if (!active) return;
+      await fetchData(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [fetchData]);
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
@@ -68,10 +75,19 @@ export default function AdminTenancyContractPage({ params }: PageProps) {
           </div>
         </div>
 
-        <Button variant="outline" size="sm" onClick={fetchData} className="gap-2 text-xs">
-          <RefreshCw className="w-3.5 h-3.5" />
-          Muat Ulang
-        </Button>
+        <div className="flex items-center gap-2">
+          <Link
+            href={`/dashboard/tenancies/${tenancyId}`}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-teal-200 bg-teal-50/70 text-teal-700 hover:bg-teal-100 text-xs font-semibold transition-colors"
+          >
+            <CreditCard className="w-3.5 h-3.5" />
+            <span>Detail &amp; Pembayaran</span>
+          </Link>
+          <Button variant="outline" size="sm" onClick={() => fetchData(true)} className="gap-2 text-xs">
+            <RefreshCw className="w-3.5 h-3.5" />
+            Muat Ulang
+          </Button>
+        </div>
       </div>
 
       {isLoading ? (
@@ -83,7 +99,7 @@ export default function AdminTenancyContractPage({ params }: PageProps) {
         <div className="p-8 text-center bg-white rounded-2xl border border-rose-200 shadow-sm space-y-3">
           <h3 className="text-base font-semibold text-slate-900">Gagal Mengambil Data</h3>
           <p className="text-xs text-slate-500">{error}</p>
-          <Button variant="outline" size="sm" onClick={fetchData} className="gap-2 mx-auto">
+          <Button variant="outline" size="sm" onClick={() => fetchData(true)} className="gap-2 mx-auto">
             Coba Lagi
           </Button>
         </div>

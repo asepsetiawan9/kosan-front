@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { Receipt, Calendar, ArrowRight, Filter, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Receipt, Calendar, ArrowRight, Filter, AlertCircle, CheckCircle2, CreditCard } from 'lucide-react';
 import { apiRequest, formatRupiah } from '@/lib/api';
 import { Invoice } from '@/lib/types';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -36,6 +36,13 @@ export default function TenantInvoicesPage() {
             Riwayat tagihan bulanan, rincian biaya sewa, uang jaminan, dan bukti kwitansi.
           </p>
         </div>
+        <Link
+          href="/portal/payments"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition self-start sm:self-auto"
+        >
+          <CreditCard className="w-4 h-4" />
+          <span>Riwayat Pembayaran</span>
+        </Link>
       </div>
 
       {/* Filter Tabs */}

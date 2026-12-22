@@ -134,7 +134,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           icon: Receipt,
           children: [
             { href: '/dashboard/invoices', label: 'Daftar Tagihan', icon: Receipt },
-            { href: '/dashboard/payments', label: 'Pembayaran & Verifikasi', icon: CreditCard, badge: pendingPaymentsCount },
+            { href: '/dashboard/payments', label: 'Riwayat Pembayaran', icon: CreditCard, badge: pendingPaymentsCount },
             { href: '/dashboard/invoices/promises', label: 'Menu Janji Bayar', icon: CalendarClock },
             { href: '/dashboard/reports', label: 'Laporan Kosan & Keuangan', icon: TrendingUp },
           ],
