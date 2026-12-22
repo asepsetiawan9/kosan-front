@@ -4,12 +4,25 @@ import React, { useState } from 'react';
 import { Download, FileSpreadsheet, FileText, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
+export type ReportExportType = 'cashflow' | 'properties' | 'owners' | 'uncollected' | 'collected';
+
 interface ReportExportDropdownProps {
   month: number;
   year: number;
+  reportType?: ReportExportType;
+  propertyId?: string;
+  ownerId?: string;
+  search?: string;
 }
 
-export default function ReportExportDropdown({ month, year }: ReportExportDropdownProps) {
+export default function ReportExportDropdown({
+  month,
+  year,
+  reportType = 'cashflow',
+  propertyId,
+  ownerId,
+  search,
+}: ReportExportDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
@@ -18,7 +31,17 @@ export default function ReportExportDropdown({ month, year }: ReportExportDropdo
     setIsExporting(true);
 
     try {
-      const url = `/api/proxy/admin/reports/export?format=${format}&month=${month}&year=${year}`;
+      const params = new URLSearchParams({
+        format,
+        type: reportType,
+        month: String(month),
+        year: String(year),
+      });
+      if (propertyId) params.append('property_id', propertyId);
+      if (ownerId) params.append('owner_id', ownerId);
+      if (search?.trim()) params.append('search', search.trim());
+
+      const url = `/api/proxy/admin/reports/export?${params.toString()}`;
       const res = await fetch(url);
 
       if (!res.ok) {
@@ -29,9 +52,9 @@ export default function ReportExportDropdown({ month, year }: ReportExportDropdo
       const downloadUrl = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = downloadUrl;
-      a.download = format === 'excel'
-        ? `laporan-keuangan-${month}-${year}.xlsx`
-        : `laporan-keuangan-${month}-${year}.pdf`;
+      const prefix = reportType === 'properties' ? 'laporan-kosan' : `laporan-${reportType}`;
+      const periodPart = month > 0 ? `${month}-${year}` : `${year}`;
+      a.download = format === 'excel' ? `${prefix}-${periodPart}.xlsx` : `${prefix}-${periodPart}.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -66,14 +89,14 @@ export default function ReportExportDropdown({ month, year }: ReportExportDropdo
           <div className="absolute right-0 mt-2 w-56 rounded-xl bg-white shadow-xl border border-slate-200 py-1.5 z-30 animate-in fade-in-50 zoom-in-95">
             <button
               onClick={() => handleExport('excel')}
-              className="w-full text-left px-4 py-2.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition-colors font-medium"
+              className="w-full text-left px-4 py-2.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition-colors font-medium cursor-pointer"
             >
               <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
               <span>Ekspor ke Excel (.xlsx)</span>
             </button>
             <button
               onClick={() => handleExport('pdf')}
-              className="w-full text-left px-4 py-2.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition-colors font-medium"
+              className="w-full text-left px-4 py-2.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition-colors font-medium cursor-pointer"
             >
               <FileText className="w-4 h-4 text-rose-600" />
               <span>Ekspor Dokumen PDF Resmi</span>

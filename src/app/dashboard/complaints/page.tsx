@@ -243,7 +243,7 @@ export default function AdminComplaintsPage() {
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
               type="text"
-              placeholder="Cari keluhan atau nama..."
+              placeholder="Cari keluhan, nama, atau no. pintu..."
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);

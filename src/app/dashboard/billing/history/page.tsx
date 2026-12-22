@@ -18,6 +18,7 @@ import {
   AlertCircle,
   Copy,
   Check,
+  Search,
 } from 'lucide-react';
 
 interface BillingLogItem {
@@ -61,14 +62,26 @@ export default function BillingHistoryPage() {
   const [pagination, setPagination] = useState<PaginationData | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [perPage, setPerPage] = useState<number>(20);
+  const [searchTerm, setSearchTerm] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedLog, setSelectedLog] = useState<BillingLogItem | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
 
-  const loadHistory = async (page: number = 1, nextPerPage: number = perPage) => {
+  const loadHistory = async (
+    page: number = 1,
+    nextPerPage: number = perPage,
+    search: string = searchTerm
+  ) => {
     setIsLoading(true);
     try {
-      const res = await apiRequest<PaginationData>(`admin/billing/history?page=${page}&per_page=${nextPerPage}`);
+      const params = new URLSearchParams({
+        page: String(page),
+        per_page: String(nextPerPage),
+      });
+      if (search.trim()) {
+        params.append('search', search.trim());
+      }
+      const res = await apiRequest<PaginationData>(`admin/billing/history?${params.toString()}`);
       setLogs(res.data);
       setPagination(res);
       setCurrentPage(res.current_page);
@@ -80,8 +93,8 @@ export default function BillingHistoryPage() {
   };
 
   useEffect(() => {
-    loadHistory(1);
-  }, []);
+    loadHistory(1, perPage, searchTerm);
+  }, [searchTerm]);
 
   const handleCopyMessage = async (msg: string) => {
     await navigator.clipboard.writeText(msg);
@@ -111,6 +124,20 @@ export default function BillingHistoryPage() {
           <p className="text-xs md:text-sm text-slate-500 mt-1">
             Catatan pengingat tagihan yang telah dikirimkan oleh administrator
           </p>
+        </div>
+
+        <div className="relative w-full sm:w-72">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            placeholder="Cari no. pintu, penghuni, atau HP..."
+            value={searchTerm}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="w-full pl-9 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 shadow-2xs"
+          />
         </div>
       </div>
 
@@ -238,11 +265,11 @@ export default function BillingHistoryPage() {
             meta={pagination}
             displayedCount={logs.length}
             itemLabel="riwayat penagihan"
-            onPageChange={(p) => loadHistory(p, perPage)}
+            onPageChange={(p) => loadHistory(p, perPage, searchTerm)}
             perPage={perPage}
             onPerPageChange={(nextPerPage) => {
               setPerPage(nextPerPage);
-              loadHistory(1, nextPerPage);
+              loadHistory(1, nextPerPage, searchTerm);
             }}
             className="rounded-none border-0 border-t border-slate-100 shadow-none"
           />

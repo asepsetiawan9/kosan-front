@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Building2, MapPin, Sparkles, Filter, RefreshCw } from 'lucide-react';
 import { Property } from '@/lib/types';
+import { matchesDoorSearch } from '@/lib/doorSearch';
 import { PropertyCard } from '@/components/public/PropertyCard';
 
 export default function PublicPropertiesPage() {
@@ -39,11 +40,15 @@ export default function PublicPropertiesPage() {
   }, []);
 
   const filteredProperties = properties.filter((p) => {
+    const query = searchTerm.trim();
     const matchesSearch =
-      !searchTerm ||
-      p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.address.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (p.city && p.city.toLowerCase().includes(searchTerm.toLowerCase()));
+      !query ||
+      p.name.toLowerCase().includes(query.toLowerCase()) ||
+      p.address.toLowerCase().includes(query.toLowerCase()) ||
+      Boolean(p.city && p.city.toLowerCase().includes(query.toLowerCase())) ||
+      Boolean(
+        p.rooms?.some((r) => matchesDoorSearch(`${r.room_number} ${r.name}`, query))
+      );
 
     const matchesCity = selectedCity === 'all' || p.city === selectedCity;
 
@@ -82,7 +87,7 @@ export default function PublicPropertiesPage() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Cari nama kosan, jalan, atau area..."
+              placeholder="Cari nama kosan, area, atau no. pintu..."
               className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 bg-slate-50/50"
             />
           </div>

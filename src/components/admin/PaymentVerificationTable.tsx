@@ -56,8 +56,11 @@ export const PaymentVerificationTable: React.FC<PaymentVerificationTableProps> =
                         <Building className="w-3 h-3 text-slate-400" />
                         <span>
                           {p.invoice?.tenancy?.room?.room_number
-                            ? `Kamar ${p.invoice.tenancy.room.room_number}`
+                            ? `Pintu / Kamar ${p.invoice.tenancy.room.room_number}`
                             : 'Kamar -'}
+                          {p.invoice?.tenancy?.room?.property?.name
+                            ? ` • ${p.invoice.tenancy.room.property.name}`
+                            : ''}
                         </span>
                       </div>
                     </td>

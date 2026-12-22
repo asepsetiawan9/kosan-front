@@ -216,7 +216,7 @@ export default function AdminBookingsPage() {
             <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
             <input
               type="text"
-              placeholder="Cari nama, no HP..."
+              placeholder="Cari nama, no HP, atau no. pintu..."
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);

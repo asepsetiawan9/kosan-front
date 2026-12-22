@@ -41,10 +41,15 @@ interface InvoiceFormModalProps {
 
 const addDays = (dateStr: string, days: number): string => {
   const parts = dateStr.split('-').map(Number);
-  if (parts.length !== 3 || parts.some(Number.isNaN)) return '';
-  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().split('T')[0];
+  if (parts.length === 3 && !parts.some(Number.isNaN)) {
+    const utcDate = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+    utcDate.setUTCDate(utcDate.getUTCDate() + days);
+    return utcDate.toISOString().split('T')[0];
+  }
+  const fallback = new Date(dateStr);
+  if (Number.isNaN(fallback.getTime())) return '';
+  fallback.setDate(fallback.getDate() + days);
+  return fallback.toISOString().split('T')[0];
 };
 
 const computeDueDateForPeriod = (period: string, billingDueDay?: number): string => {

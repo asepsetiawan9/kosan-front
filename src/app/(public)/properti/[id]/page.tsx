@@ -16,8 +16,10 @@ import {
   Home,
   Layers,
   DoorClosed,
+  Search,
 } from 'lucide-react';
 import { Property, Room } from '@/lib/types';
+import { matchesDoorSearch } from '@/lib/doorSearch';
 import { MediaGallery } from '@/components/public/MediaGallery';
 import { GoogleMapsEmbed } from '@/components/public/GoogleMapsEmbed';
 import { PriceRangeDisplay } from '@/components/public/PriceRangeDisplay';
@@ -34,6 +36,8 @@ export default function PublicPropertyDetailPage({
 
   const [property, setProperty] = useState<Property | null>(null);
   const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
+  const [roomSearch, setRoomSearch] = useState<string>('');
+  const [roomTypeFilter, setRoomTypeFilter] = useState<string>('all');
   const [propertyAssurances, setPropertyAssurances] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -108,6 +112,12 @@ export default function PublicPropertyDetailPage({
   const allRooms = (property.rooms || []).filter(
     (room) => room.status !== 'terisi' && room.status !== 'maintenance'
   );
+  const filteredRooms = allRooms.filter((room) => {
+    const matchesType = roomTypeFilter === 'all' || room.type === roomTypeFilter;
+    const matchesSearch =
+      !roomSearch.trim() || matchesDoorSearch(`${room.room_number} ${room.name}`, roomSearch);
+    return matchesType && matchesSearch;
+  });
 
   return (
     <div className="min-h-screen bg-slate-50/60 pb-20 pt-6 sm:pt-8">
@@ -225,9 +235,35 @@ export default function PublicPropertyDetailPage({
                   </p>
                 </div>
                 <span className="text-xs font-semibold px-3 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200 self-start sm:self-auto">
-                  {allRooms.length} Unit Kamar
+                  {filteredRooms.length} dari {allRooms.length} Unit
                 </span>
               </div>
+
+              {allRooms.length > 0 && (
+                <div className="p-3.5 rounded-2xl bg-white border border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3 shadow-xs">
+                  <div className="relative sm:col-span-2">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      placeholder="Cari berdasarkan no. pintu atau nama kamar (mis. P01, 101)..."
+                      value={roomSearch}
+                      onChange={(e) => setRoomSearch(e.target.value)}
+                      className="w-full pl-9 pr-3.5 py-2 text-xs bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition"
+                    />
+                  </div>
+                  <select
+                    value={roomTypeFilter}
+                    onChange={(e) => setRoomTypeFilter(e.target.value)}
+                    className="w-full px-3.5 py-2 text-xs bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition text-slate-700"
+                  >
+                    <option value="all">Semua Tipe Kamar</option>
+                    <option value="standar">Standar</option>
+                    <option value="deluxe">Deluxe</option>
+                    <option value="vip">VIP Eksekutif</option>
+                    <option value="paviliun">Paviliun Suite</option>
+                  </select>
+                </div>
+              )}
 
               {allRooms.length === 0 ? (
                 <div className="p-8 rounded-2xl bg-white border border-slate-200 text-center space-y-2">
@@ -239,9 +275,26 @@ export default function PublicPropertyDetailPage({
                     Silakan hubungi pengelola untuk menanyakan informasi ketersediaan atau jadwal survei.
                   </p>
                 </div>
+              ) : filteredRooms.length === 0 ? (
+                <div className="p-8 rounded-2xl bg-white border border-slate-200 text-center space-y-2">
+                  <DoorClosed className="w-10 h-10 text-slate-300 mx-auto" />
+                  <p className="text-sm font-semibold text-slate-700">
+                    Tidak ada unit pintu yang cocok dengan pencarian &quot;{roomSearch}&quot;.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRoomSearch('');
+                      setRoomTypeFilter('all');
+                    }}
+                    className="mt-1 px-4 py-1.5 rounded-xl text-xs font-semibold bg-teal-50 text-teal-700 hover:bg-teal-100 transition cursor-pointer"
+                  >
+                    Reset Pencarian Pintu
+                  </button>
+                </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  {allRooms.map((room) => (
+                  {filteredRooms.map((room) => (
                     <RoomCard
                       key={room.id}
                       room={room}

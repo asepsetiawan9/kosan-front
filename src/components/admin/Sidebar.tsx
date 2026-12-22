@@ -3,6 +3,10 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
+import { apiRequest } from '@/lib/api';
+import { Payment } from '@/lib/types';
+import { PaginationMeta } from '@/components/ui/PaginationBar';
 import {
   Building2,
   LayoutDashboard,
@@ -61,6 +65,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
   const pathname = usePathname();
   const router = useRouter();
 
+  const { data: pendingMeta } = useQuery<{ data: Payment[]; meta?: PaginationMeta }>({
+    queryKey: ['payments-pending-count'],
+    queryFn: () => apiRequest<{ data: Payment[]; meta?: PaginationMeta }>('admin/payments?status=pending&per_page=1'),
+    staleTime: 30000,
+    retry: false,
+  });
+  const pendingPaymentsCount = pendingMeta?.meta?.total ?? 0;
+
   const navigationSections: NavSection[] = [
     {
       title: 'Utama',
@@ -118,12 +130,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
         {
           type: 'group',
           id: 'invoice-management',
-          label: 'Tagihan & Laporan',
+          label: 'Tagihan, Pembayaran & Laporan',
           icon: Receipt,
           children: [
             { href: '/dashboard/invoices', label: 'Daftar Tagihan', icon: Receipt },
+            { href: '/dashboard/payments', label: 'Pembayaran & Verifikasi', icon: CreditCard, badge: pendingPaymentsCount },
             { href: '/dashboard/invoices/promises', label: 'Menu Janji Bayar', icon: CalendarClock },
-            { href: '/dashboard/reports', label: 'Laporan Keuangan', icon: TrendingUp },
+            { href: '/dashboard/reports', label: 'Laporan Kosan & Keuangan', icon: TrendingUp },
           ],
         },
       ],
@@ -304,8 +317,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                       <div className="ml-4 pl-3.5 border-l-2 border-slate-100 space-y-0.5 my-1">
                         {item.children.map((child) => {
                           const ChildIcon = child.icon;
+                          const hasExactSiblingMatch = item.children.some(
+                            (other) => other.href !== child.href && pathname === other.href
+                          );
                           const isChildActive =
-                            pathname === child.href || pathname.startsWith(child.href + '/');
+                            pathname === child.href ||
+                            (!hasExactSiblingMatch && pathname.startsWith(child.href + '/'));
 
                           return (
                             <Link

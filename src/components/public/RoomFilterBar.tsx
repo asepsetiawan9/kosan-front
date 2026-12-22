@@ -38,7 +38,7 @@ export const RoomFilterBar: React.FC<RoomFilterBarProps> = ({
           <Search className="absolute left-3.5 top-3 w-4 h-4 text-slate-400" />
           <input
             type="text"
-            placeholder="Cari nomor atau nama kamar..."
+            placeholder="Cari no. pintu atau nama kamar..."
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             className="w-full pl-10 pr-3.5 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all placeholder:text-slate-400"

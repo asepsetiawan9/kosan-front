@@ -379,7 +379,7 @@ export default function RoomsManagementPage() {
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
-              placeholder="Cari nomor atau nama..."
+              placeholder="Cari no. pintu, nama, penghuni, atau pemilik..."
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);

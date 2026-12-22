@@ -94,9 +94,14 @@ export const InvoiceTable: React.FC<InvoiceTableProps> = ({
                     <span className="font-semibold text-slate-900 block">
                       {inv.tenancy?.tenant_name || 'Penyewa'}
                     </span>
-                    <span className="text-xs text-teal-700 font-medium">
-                      Kamar {inv.tenancy?.room?.room_number || '-'}
+                    <span className="text-xs text-teal-700 font-medium block">
+                      Pintu / Kamar {inv.tenancy?.room?.room_number || '-'}
                     </span>
+                    {inv.tenancy?.room?.property?.name && (
+                      <span className="text-[11px] text-slate-400 block">
+                        {inv.tenancy.room.property.name}
+                      </span>
+                    )}
                   </td>
 
                   {/* Periode */}

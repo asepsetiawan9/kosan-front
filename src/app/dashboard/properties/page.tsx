@@ -199,7 +199,7 @@ export default function PropertiesManagementPage() {
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
-            placeholder="Cari nama properti, kota, alamat, atau nama pemilik..."
+            placeholder="Cari properti, kota, pemilik, atau no. pintu..."
             value={searchTerm}
             onChange={(e) => {
               setSearchTerm(e.target.value);

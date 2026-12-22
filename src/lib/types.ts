@@ -202,6 +202,10 @@ export interface PaymentPromise {
       id: string;
       room_number: string;
       name: string;
+      property?: {
+        id: string;
+        name: string;
+      } | null;
     } | null;
   } | null;
   created_at?: string;
@@ -265,6 +269,10 @@ export interface Booking {
     base_price: number;
     status: string;
     primary_image?: string;
+    property?: {
+      id: string;
+      name: string;
+    } | null;
   };
   negotiations?: BookingNegotiation[];
 }
@@ -420,9 +428,14 @@ export interface Payment {
       tenant_email?: string;
       room?: {
         id: string;
+        property_id?: string | null;
         room_number: string;
         name: string;
         type: string;
+        property?: {
+          id: string;
+          name: string;
+        } | null;
       } | null;
     } | null;
   };
@@ -525,6 +538,61 @@ export interface OwnersReportData {
   owners: OwnersReportItem[];
 }
 
+export interface PropertyReportRoomRow {
+  room_id: string;
+  room_number: string;
+  room_name: string;
+  type: string;
+  property_name?: string | null;
+  owner_name?: string | null;
+  status: string;
+  base_price: number;
+  tenant_name?: string | null;
+  tenant_phone?: string | null;
+  invoiced: number;
+  collected: number;
+  uncollected: number;
+  invoice_status?: string | null;
+  invoice_number?: string | null;
+}
+
+export interface PropertyReportGroup {
+  property_id: string;
+  property_name: string;
+  address?: string | null;
+  city?: string | null;
+  owner_name?: string | null;
+  owner_phone?: string | null;
+  total_rooms: number;
+  occupied_rooms: number;
+  available_rooms: number;
+  maintenance_rooms: number;
+  occupancy_rate: number;
+  total_invoiced: number;
+  total_collected: number;
+  total_uncollected: number;
+  collection_rate: number;
+  rooms: PropertyReportRoomRow[];
+}
+
+export interface PropertiesReportData {
+  period_prefix: string;
+  period_label: string;
+  summary: {
+    properties_count: number;
+    total_rooms: number;
+    occupied_rooms: number;
+    available_rooms: number;
+    maintenance_rooms: number;
+    occupancy_rate: number;
+    total_invoiced: number;
+    total_collected: number;
+    total_uncollected: number;
+    collection_rate: number;
+  };
+  properties: PropertyReportGroup[];
+}
+
 export interface UncollectedReportItem {
   id: string;
   invoice_number: string;
@@ -542,6 +610,8 @@ export interface UncollectedReportItem {
   tenant_name?: string | null;
   tenant_phone?: string | null;
   room_number?: string | null;
+  room_name?: string | null;
+  property_id?: string | null;
   property_name?: string | null;
   owner_name?: string | null;
   promised_date?: string | null;
@@ -573,6 +643,8 @@ export interface CollectedReportItem {
   tenant_name?: string | null;
   tenant_phone?: string | null;
   room_number?: string | null;
+  room_name?: string | null;
+  property_id?: string | null;
   property_name?: string | null;
   owner_name?: string | null;
 }
